@@ -24,6 +24,8 @@ struct MatchOptions {
 struct Suggestion {
     chess::Move move;
     bool usedFallback = false;
+    int score = 0;
+    int loss = 0;
 };
 
 // Each request owns a snapshot of the game. A cancelled request can finish
@@ -33,7 +35,8 @@ class Engine : public QObject {
 public:
     using QObject::QObject;
     ~Engine() override;
-    void search(const chess::Game& game, const MatchOptions& options);
+    void search(const chess::Game& game, const MatchOptions& options,
+        std::optional<chess::Move> compare = std::nullopt);
     void cancel();
     static QString installedStockfish();
 

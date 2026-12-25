@@ -8,10 +8,10 @@
 namespace cines {
 namespace {
 
-// A row is one move pair, so ply 1 and 2 share row 0.
-std::size_t rowForPly(std::size_t ply)
+// A game that begins with Black has an empty first White cell.
+std::size_t offset(const GameController& controller)
 {
-    return (ply - 1) / 2;
+    return controller.startPosition().sideToMove == chess::Color::Black ? 1 : 0;
 }
 
 } // namespace
@@ -27,9 +27,9 @@ int MoveListModel::rowCount(const QModelIndex& parent) const
     if (parent.isValid()) {
         return 0;
     }
-    // A game of an odd number of plies still needs the row its last move sits
-    // in, so this rounds up.
-    return static_cast<int>((controller_.history().size() + 1) / 2);
+    if (controller_.history().empty())
+        return 0;
+    return static_cast<int>((controller_.history().size() + offset(controller_) + 1) / 2);
 }
 
 int MoveListModel::columnCount(const QModelIndex& parent) const
@@ -44,7 +44,7 @@ std::size_t MoveListModel::plyAt(const QModelIndex& index) const
     }
 
     const auto row = static_cast<std::size_t>(index.row());
-    const std::size_t ply = (row * 2) + (index.column() == WhiteColumn ? 1 : 2);
+    const std::size_t ply = (row * 2) + (index.column() == WhiteColumn ? 1 : 2) - offset(controller_);
 
     // Black's half of the final pair is empty when White has just moved.
     return ply <= controller_.history().size() ? ply : 0;
@@ -116,8 +116,9 @@ QModelIndex MoveListModel::indexOfCurrentPly() const
         return {};
     }
 
-    const int column = (ply % 2) == 1 ? WhiteColumn : BlackColumn;
-    return index(static_cast<int>(rowForPly(ply)), column);
+    const auto cell = ply + offset(controller_);
+    const int column = (cell % 2) == 1 ? WhiteColumn : BlackColumn;
+    return index(static_cast<int>((cell - 1) / 2), column);
 }
 
 void MoveListModel::refresh()

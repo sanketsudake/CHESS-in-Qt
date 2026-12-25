@@ -48,6 +48,8 @@ void GameController::newGame()
 void GameController::startMatch(const MatchOptions& options)
 {
     gameId_ = QUuid::createUuid();
+    headers_ = {};
+    study_ = false;
     options_ = options;
     const qint64 initial = static_cast<qint64>(options_.seconds) * 1000;
     clock_.reset({initial, initial}, options_.increment);
@@ -81,6 +83,8 @@ bool GameController::setPositionFromFen(const QString& text)
     lastPositionError_.clear();
     gameId_ = QUuid::createUuid();
     clock_.reset({}, 0);
+    headers_ = {};
+    study_ = false;
     options_ = {};
     game_.reset(position);
     pendingPromotion_.reset();
@@ -198,6 +202,8 @@ void GameController::finishPromotion(chess::PieceType piece)
 
 void GameController::announceMove()
 {
+    if (study_)
+        headers_.remove(QStringLiteral("Result"));
     clock_.completeTurn();
     const chess::PlayedMove& played = game_.history().back();
     emit moveMade(played.move, QString::fromStdString(played.san));
@@ -210,6 +216,8 @@ SavedGame GameController::snapshot() const
     saved.id = gameId_;
     saved.options = options_;
     saved.game = game_;
+    saved.study = study_;
+    saved.headers = headers_;
     saved.remaining = clock_.snapshot();
     if (isGameOver())
         saved.result = statusText();
@@ -218,6 +226,8 @@ SavedGame GameController::snapshot() const
 
 void GameController::restore(const SavedGame& saved)
 {
+    study_ = saved.study;
+    headers_ = saved.headers;
     game_ = saved.game;
     gameId_ = saved.id;
     options_ = saved.options;
@@ -236,7 +246,8 @@ bool GameController::timeExpired()
 
 void GameController::beginReview()
 {
-    if (isGameOver()) {
+    if (isGameOver() && !study_) {
+        study_ = true;
         // Trying alternatives after a result must preserve the completed game.
         options_ = {};
         clock_.reset({}, 0);
@@ -324,7 +335,7 @@ void GameController::refreshAfterPositionChange(bool notify)
     }
     emit positionChanged();
 
-    if (notify && isGameOver()) {
+    if (notify && isGameOver() && !study_) {
         emit gameOver(chess::outcomeFor(terminalReason_, sideToMove()), terminalReason_);
     }
 }
@@ -386,7 +397,28 @@ QString GameController::pgn() const
     // The date the game was copied, in PGN's own form. Anything more would
     // mean recording when the game started, which nothing else needs.
     tags.date = QDate::currentDate().toString(QStringLiteral("yyyy.MM.dd")).toStdString();
-    return QString::fromStdString(chess::pgn::serialise(game_, tags));
+    chess::Game complete = game_;
+    complete.goToPly(complete.history().size());
+    if (study_) {
+        const auto read = [this](const QString& key, std::string& field) {
+            if (headers_.contains(key))
+                field = headers_.value(key).toString().toStdString();
+        };
+        read(QStringLiteral("Event"), tags.event);
+        read(QStringLiteral("Site"), tags.site);
+        read(QStringLiteral("Date"), tags.date);
+        read(QStringLiteral("Round"), tags.round);
+        read(QStringLiteral("White"), tags.white);
+        read(QStringLiteral("Black"), tags.black);
+        const auto result = headers_.value(QStringLiteral("Result")).toString();
+        if (result == QStringLiteral("1-0"))
+            tags.adjudication = chess::Outcome::WhiteWins;
+        if (result == QStringLiteral("0-1"))
+            tags.adjudication = chess::Outcome::BlackWins;
+        if (result == QStringLiteral("1/2-1/2"))
+            tags.adjudication = chess::Outcome::Draw;
+    }
+    return QString::fromStdString(chess::pgn::serialise(complete, tags));
 }
 
 } // namespace cines

@@ -25,6 +25,8 @@ QJsonObject encode(const SavedGame& record)
         {QStringLiteral("id"), record.id.toString()},
         {QStringLiteral("saved"), QDateTime::currentDateTimeUtc().toString(Qt::ISODate)},
         {QStringLiteral("result"), record.result},
+        {QStringLiteral("study"), record.study},
+        {QStringLiteral("headers"), record.headers},
         {QStringLiteral("start"), QString::fromStdString(chess::fen::serialise(record.game.startPosition()))},
         {QStringLiteral("moves"), moves},
         {QStringLiteral("ply"), static_cast<int>(record.game.currentPly())},
@@ -82,6 +84,8 @@ std::optional<SavedGame> GameArchive::decode(const QJsonObject& entry)
 {
     SavedGame result;
     result.id = QUuid(entry.value(QStringLiteral("id")).toString());
+    result.study = entry.value(QStringLiteral("study")).toBool();
+    result.headers = entry.value(QStringLiteral("headers")).toObject();
     result.result = entry.value(QStringLiteral("result")).toString();
     const auto fen = chess::fen::parse(entry.value(QStringLiteral("start")).toString().toStdString());
     const auto* start = std::get_if<chess::Position>(&fen);

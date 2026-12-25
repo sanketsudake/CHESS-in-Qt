@@ -8,12 +8,15 @@
 #include "NewGameDialog.hpp"
 #include "PieceRenderer.hpp"
 #include "PromotionDialog.hpp"
+#include "ReviewPanel.hpp"
+#include "Study.hpp"
 
 #include <QActionGroup>
 #include <QApplication>
 #include <QClipboard>
 #include <QCloseEvent>
 #include <QDateTime>
+#include <QFileDialog>
 #include <QGuiApplication>
 #include <QHBoxLayout>
 #include <QHeaderView>
@@ -23,6 +26,7 @@
 #include <QMenuBar>
 #include <QMessageBox>
 #include <QPushButton>
+#include <QSaveFile>
 #include <QSettings>
 #include <QStandardPaths>
 #include <QStatusBar>
@@ -122,6 +126,7 @@ QWidget* MainWindow::buildSidePanel()
     outer->addLayout(actions);
     auto* layout = new QVBoxLayout;
     outer->addLayout(layout, 1);
+    outer->addWidget(new ReviewPanel(*controller_, panel));
 
     blackTray_ = new CapturedTray(*controller_, scene_->renderer(), chess::Color::Black, panel);
     whiteTray_ = new CapturedTray(*controller_, scene_->renderer(), chess::Color::White, panel);
@@ -165,6 +170,40 @@ void MainWindow::jumpToMove(const QModelIndex& index)
         return;
     }
     controller_->goToPly(ply);
+}
+
+void MainWindow::openPgn()
+{
+    const auto path
+        = QFileDialog::getOpenFileName(this, tr("Open game"), {}, tr("Chess games (*.pgn);;All files (*)"));
+    if (path.isEmpty())
+        return;
+    QFile file(path);
+    if (!file.open(QIODevice::ReadOnly) || file.size() > 1024 * 1024) {
+        QMessageBox::warning(this, tr("Open game"), tr("Choose a readable PGN file smaller than 1 MB."));
+        return;
+    }
+    QString error;
+    const auto study = readPgn(QString::fromUtf8(file.readAll()), error);
+    if (!study) {
+        QMessageBox::warning(this, tr("Open game"), error);
+        return;
+    }
+    saveGame();
+    controller_->restore(*study);
+}
+
+void MainWindow::savePgn()
+{
+    const auto path = QFileDialog::getSaveFileName(
+        this, tr("Save game"), QStringLiteral("CINES.pgn"), tr("Chess games (*.pgn)"));
+    if (path.isEmpty())
+        return;
+    const auto bytes = controller_->pgn().toUtf8();
+    QSaveFile file(path);
+    if (!file.open(QIODevice::WriteOnly) || file.write(bytes) != bytes.size() || !file.commit()) {
+        QMessageBox::warning(this, tr("Save game"), file.errorString());
+    }
 }
 
 void MainWindow::saveGame()
@@ -236,6 +275,8 @@ void MainWindow::buildMenus()
     newAction_->setShortcut(QKeySequence::New);
     connect(newAction_, &QAction::triggered, this, &MainWindow::chooseNewGame);
 
+    gameMenu->addAction(tr("Open PGN…"), QKeySequence::Open, this, &MainWindow::openPgn);
+    gameMenu->addAction(tr("Save PGN…"), QKeySequence::Save, this, &MainWindow::savePgn);
     gameMenu->addAction(tr("Recent games…"), this, &MainWindow::openHistory);
     gameMenu->addSeparator();
 
@@ -247,6 +288,14 @@ void MainWindow::buildMenus()
     redoAction_->setShortcut(QKeySequence::Redo);
     connect(redoAction_, &QAction::triggered, controller_, &GameController::redo);
 
+    gameMenu->addAction(tr("Previous position"), QKeySequence(Qt::Key_Left), this, [this] {
+        if (controller_->canUndo())
+            controller_->goToPly(controller_->currentPly() - 1);
+    });
+    gameMenu->addAction(tr("Next position"), QKeySequence(Qt::Key_Right), this, [this] {
+        if (controller_->canRedo())
+            controller_->goToPly(controller_->currentPly() + 1);
+    });
     gameMenu->addSeparator();
 
     QAction* copyFen = gameMenu->addAction(tr("&Copy Position (FEN)"));

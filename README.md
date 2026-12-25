@@ -32,6 +32,21 @@ CINES saves the last 50 games on this device after each move and when the window
 Use **Recent games** to resume a match with its remaining time or review a result.
 The clock stops while the application is closed.
 
+## Study a game
+
+Open one PGN file with **Game → Open PGN**.
+CINES reads the main line and skips comments, annotations and variations.
+It does not preserve those extras on export.
+Use Left and Right to replay the game, or select a move in the list.
+Playing a different move replaces the rest of the line.
+Use **Save PGN** to write the game to a new file.
+
+**Hint** suggests a legal move with Stockfish when available or the built-in opponent.
+**Review move** compares the last move with alternatives using a local three-ply search.
+Its estimates are approximate.
+CINES recognises 22 common opening lines.
+Assistance is disabled during live timed games.
+
 ## What it does
 
 Chess, by the actual rules.

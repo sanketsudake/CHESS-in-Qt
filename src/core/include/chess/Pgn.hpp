@@ -8,8 +8,7 @@
 // Portable Game Notation: the text form of a whole game, which is what
 // "copy game" puts on the clipboard and what other chess software reads.
 //
-// Export only. Reading arbitrary PGN means handling variations, comments and
-// numeric annotation glyphs, and nothing in this application needs that.
+// The desktop application imports a single main line in Study.cpp.
 namespace chess::pgn {
 
 // The seven tags the PGN standard requires, in the order it requires them.
