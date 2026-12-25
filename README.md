@@ -1,6 +1,6 @@
-# CINES
+# CINES — Desktop Chess
 
-Two player chess for the desktop, in Qt 6.
+CINES is a two-player chess game built with Qt 6.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="screenshot/board-dark.png">
@@ -40,7 +40,7 @@ brew install --cask sanketsudake/tap/cines
 ```
 
 Linux, Windows and macOS builds are attached to
-[each release](https://github.com/sanketsudake/CHESS-in-Qt/releases) —
+[each release](https://github.com/sanketsudake/CINES/releases) —
 an AppImage, a portable zip, and a disk image.
 
 The macOS build is not signed with an Apple Developer ID.
@@ -56,8 +56,11 @@ Needs CMake 3.25 or newer, a C++20 compiler, and Qt 6.8 or newer.
 cmake --preset dev
 cmake --build --preset dev
 ctest --preset dev
-./build/dev/src/app/CINES        # CINES.app/Contents/MacOS/CINES on macOS
 ```
+
+On Linux, run `./build/dev/src/app/cines`.
+On macOS, open `build/dev/src/app/CINES.app`.
+On Windows, run `build\dev\src\app\cines.exe`.
 
 Qt is found through `CMAKE_PREFIX_PATH` if it is not on the default search path:
 
