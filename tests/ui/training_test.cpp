@@ -82,8 +82,9 @@ TEST(Training, EverySolutionIsLegalAndForcesMate)
             EXPECT_EQ(countWinningStarts(replay.position()), 1);
         }
         for (const auto& san : moves) {
-            if (replay.currentPly() == 1)
+            if (replay.currentPly() == 1) {
                 EXPECT_EQ(replay.legalMoves().size(), 1U);
+            }
             ASSERT_TRUE(replay.playSan(san.toStdString()));
             EXPECT_EQ(replay.lastMove()->san, san.toStdString());
         }
@@ -126,8 +127,9 @@ TEST(Training, RecordsResultsIncludingOldSavesButSkipsStudiesAndUnfinishedGames)
     ASSERT_TRUE(archive.save(game.snapshot()));
     state = SavedGame{};
     state.options.computer = chess::Color::Black;
-    for (const auto* move : {"Nf3", "Nf6", "Ng1", "Ng8", "Nf3", "Nf6", "Ng1", "Ng8"})
+    for (const auto* move : {"Nf3", "Nf6", "Ng1", "Ng8", "Nf3", "Nf6", "Ng1", "Ng8"}) {
         ASSERT_TRUE(state.game.playSan(move));
+    }
     game.restore(state);
     ASSERT_TRUE(archive.save(game.snapshot()));
     auto records = archive.entries();
