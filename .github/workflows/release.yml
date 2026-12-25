@@ -85,7 +85,12 @@ jobs:
   linux:
     name: Linux AppImage
     needs: [version, test]
-    runs-on: ubuntu-24.04
+    # Match the AppImage catalog's runtime. linuxdeploy copies system libraries
+    # from the build host, so a newer host can raise the glibc requirement.
+    runs-on: ubuntu-22.04
+    env:
+      CXX: g++-11
+      OUTPUT: CINES-${{ needs.version.outputs.version }}-x86_64.AppImage
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -103,7 +108,7 @@ jobs:
             libgl1-mesa-dev libxkbcommon-x11-0 libxcb-cursor0 \
             libxcb-icccm4 libxcb-image0 libxcb-keysyms1 \
             libxcb-randr0 libxcb-render-util0 libxcb-shape0 libxcb-xinerama0 \
-            libfuse2
+            libfuse2 xvfb xauth xdotool
 
       - name: Build and install into an AppDir
         run: |
@@ -123,7 +128,6 @@ jobs:
           # FUSE by default. libfuse2 is installed above; this is the belt to
           # that pair of braces.
           APPIMAGE_EXTRACT_AND_RUN: 1
-          OUTPUT: CINES-${{ needs.version.outputs.version }}-x86_64.AppImage
         run: |
           set -euo pipefail
 
@@ -155,10 +159,26 @@ jobs:
           fi
           ls -la "$OUTPUT"
 
+      - name: Check that the packaged board opens on Ubuntu 22.04
+        shell: xvfb-run -a bash {0}
+        run: |
+          set -euo pipefail
+          # Exercise the final payload without FUSE or the build's Qt paths.
+          unset LD_LIBRARY_PATH QT_PLUGIN_PATH QML2_IMPORT_PATH
+          "./$OUTPUT" --appimage-extract > /dev/null
+          ./squashfs-root/AppRun &
+          pid=$!
+          trap 'kill "$pid" 2>/dev/null || true' EXIT
+
+          # The catalog rejects applications that exit within 11 seconds.
+          sleep 12
+          kill -0 "$pid"
+          xdotool search --onlyvisible --name '^CINES$'
+
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
           name: linux
-          path: CINES-*.AppImage
+          path: ${{ env.OUTPUT }}
           if-no-files-found: error
 
   windows:
