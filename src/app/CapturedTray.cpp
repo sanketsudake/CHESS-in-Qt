@@ -16,7 +16,7 @@ namespace {
 
 constexpr int kIconSize = 20;
 constexpr int kIconOverlap = 6;
-constexpr int kTrayHeight = 26;
+constexpr int kTrayHeight = 52;
 constexpr int kLeadGap = 8;
 
 // The values everybody uses. The king has none: it is never captured, so its
@@ -112,7 +112,32 @@ void CapturedTray::paintEvent(QPaintEvent* /*event*/)
     painter.setRenderHint(QPainter::SmoothPixmapTransform, true);
 
     const chess::Color victim = chess::opposite(side_);
-    const int top = (height() - kIconSize) / 2;
+    const bool active = !controller_.isGameOver() && controller_.position().sideToMove == side_;
+    QFont label = font();
+    label.setBold(active);
+    painter.setFont(label);
+    painter.setPen(palette().color(QPalette::WindowText));
+    const QString player = side_ == chess::Color::White ? tr("White") : tr("Black");
+    painter.drawText(QRect(0, 0, width(), height() - kIconSize), Qt::AlignLeft | Qt::AlignVCenter, player);
+    if (active) {
+        painter.setPen(palette().color(QPalette::Link));
+        painter.drawText(
+            QRect(0, 0, width(), height() - kIconSize), Qt::AlignRight | Qt::AlignVCenter, tr("To move"));
+    }
+
+    const int top = height() - kIconSize;
+    const QString leadText = QStringLiteral("+%1").arg(lead_);
+    const int reserved = lead_ > 0 ? painter.fontMetrics().horizontalAdvance(leadText) + kLeadGap : 0;
+    const int step = std::min(kIconSize - kIconOverlap,
+        (width() - reserved - kIconSize) / std::max(1, static_cast<int>(captured_.size()) - 1));
+    // Give dark pieces a visible background on a dark desktop.
+    if (!captured_.isEmpty() && victim == chess::Color::Black
+        && palette().color(QPalette::Window).lightness() < 128) {
+        painter.setPen(Qt::NoPen);
+        painter.setBrush(QColor(171, 192, 203));
+        painter.drawRoundedRect(
+            QRect(0, top, kIconSize + step * (static_cast<int>(captured_.size()) - 1), kIconSize), 5, 5);
+    }
     int x = 0;
 
     for (const chess::PieceType type : captured_) {
@@ -121,7 +146,7 @@ void CapturedTray::paintEvent(QPaintEvent* /*event*/)
             svg->render(&painter, QRectF(x, top, kIconSize, kIconSize));
         }
         // Overlapping keeps a long row of pawns from pushing the panel wide.
-        x += kIconSize - kIconOverlap;
+        x += step;
     }
 
     if (lead_ <= 0) {
@@ -129,8 +154,7 @@ void CapturedTray::paintEvent(QPaintEvent* /*event*/)
     }
 
     painter.setPen(palette().color(QPalette::WindowText));
-    painter.drawText(QRect(x + kLeadGap, 0, width() - x - kLeadGap, height()),
-        Qt::AlignLeft | Qt::AlignVCenter, QStringLiteral("+%1").arg(lead_));
+    painter.drawText(QRect(0, top, width(), kIconSize), Qt::AlignRight | Qt::AlignVCenter, leadText);
 }
 
 } // namespace cines

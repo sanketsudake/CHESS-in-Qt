@@ -15,6 +15,7 @@
 #include <QGuiApplication>
 #include <QHBoxLayout>
 #include <QHeaderView>
+#include <QLabel>
 #include <QMenuBar>
 #include <QMessageBox>
 #include <QSettings>
@@ -35,6 +36,12 @@ MainWindow::MainWindow(QWidget* parent)
 {
     setWindowTitle(tr("CINES"));
 
+    // Settings are read before the menus are built, so each action is created
+    // already showing the right state instead of being created wrong and
+    // corrected a moment later.
+    restoreSettings();
+    buildMenus();
+
     // The board keeps whatever space is left after the panel and stays square
     // inside it; the panel is the part that gives way when the window narrows.
     auto* central = new QWidget(this);
@@ -43,7 +50,10 @@ MainWindow::MainWindow(QWidget* parent)
     layout->addWidget(buildSidePanel(), 0);
     setCentralWidget(central);
 
-    statusBar()->showMessage(controller_->statusText());
+    auto* status = new QLabel(controller_->statusText(), this);
+    statusBar()->addWidget(status);
+    connect(controller_, &GameController::positionChanged, status,
+        [this, status] { status->setText(controller_->statusText()); });
 
     connect(controller_, &GameController::positionChanged, this, &MainWindow::onPositionChanged);
     connect(controller_, &GameController::selectionChanged, scene_, &BoardScene::updateSelection);
@@ -71,11 +81,6 @@ MainWindow::MainWindow(QWidget* parent)
         }
     });
 
-    // Settings are read before the menus are built, so each action is created
-    // already showing the right state instead of being created wrong and
-    // corrected a moment later.
-    restoreSettings();
-    buildMenus();
     applyTheme();
     onPositionChanged();
 }
@@ -99,6 +104,9 @@ QWidget* MainWindow::buildSidePanel()
     moveListView_->setEditTriggers(QAbstractItemView::NoEditTriggers);
     moveListView_->verticalHeader()->setVisible(false);
     moveListView_->setShowGrid(false);
+    moveListView_->setFrameShape(QFrame::NoFrame);
+    moveListView_->setAlternatingRowColors(true);
+    moveListView_->horizontalHeader()->setHighlightSections(false);
     moveListView_->horizontalHeader()->setSectionResizeMode(
         MoveListModel::NumberColumn, QHeaderView::ResizeToContents);
     moveListView_->horizontalHeader()->setSectionResizeMode(MoveListModel::WhiteColumn, QHeaderView::Stretch);
@@ -108,12 +116,15 @@ QWidget* MainWindow::buildSidePanel()
     // the game can be read backwards and then continued.
     connect(moveListView_, &QTableView::clicked, this, &MainWindow::jumpToMove);
 
-    // The trays sit either side of the move list, each next to the player it
-    // describes, with Black on top because that is where Black sits.
     layout->addWidget(blackTray_);
     layout->addWidget(moveListView_, 1);
     layout->addWidget(whiteTray_);
 
+    const auto orientPanel = [layout](bool flipped) {
+        layout->setDirection(flipped ? QBoxLayout::BottomToTop : QBoxLayout::TopToBottom);
+    };
+    orientPanel(scene_->isFlipped());
+    connect(flipAction_, &QAction::toggled, panel, orientPanel);
     return panel;
 }
 
@@ -276,12 +287,11 @@ void MainWindow::closeEvent(QCloseEvent* event)
 void MainWindow::onPositionChanged()
 {
     scene_->rebuildPieces();
-    statusBar()->showMessage(controller_->statusText());
 
     // The panel is derived from the same position, so it is refreshed here
     // rather than kept in step by its own signal wiring.
     moveListModel_->refresh();
-    moveListView_->scrollTo(moveListModel_->indexOfCurrentPly());
+    moveListView_->setCurrentIndex(moveListModel_->indexOfCurrentPly());
     whiteTray_->refresh();
     blackTray_->refresh();
 
