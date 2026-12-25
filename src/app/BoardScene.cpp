@@ -177,12 +177,15 @@ void BoardScene::setFlipped(bool flipped)
 
 void BoardScene::noteMovePlayed(const chess::Move& move)
 {
-    pendingAnimation_ = PendingAnimation{move, false};
+    pendingAnimation_ = PendingAnimation{move, false, std::nullopt};
+    if (liftedItem_ != nullptr && liftedFrom_ == move.from) {
+        pendingAnimation_->dragCentre = liftedItem_->sceneBoundingRect().center();
+    }
 }
 
 void BoardScene::noteMoveUndone(const chess::Move& move)
 {
-    pendingAnimation_ = PendingAnimation{move, true};
+    pendingAnimation_ = PendingAnimation{move, true, std::nullopt};
 }
 
 QGraphicsSvgItem* BoardScene::pieceItemAt(chess::Square square) const
@@ -291,9 +294,9 @@ void BoardScene::runPendingAnimation()
         return;
     }
 
-    // The offset between two square centres is exactly the offset between the
-    // item positions, whatever the piece's own size and scale happen to be.
-    const QPointF offset = geometry::squareCentre(from, flipped_) - geometry::squareCentre(to, flipped_);
+    // A dragged piece has already travelled most of the way to its destination.
+    const QPointF start = pending->dragCentre.value_or(geometry::squareCentre(from, flipped_));
+    const QPointF offset = start - geometry::squareCentre(to, flipped_);
     slideItemFrom(item, offset);
 
     if (!move.isCastle()) {

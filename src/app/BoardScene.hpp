@@ -115,6 +115,7 @@ private:
     struct PendingAnimation {
         chess::Move move;
         bool isUndo;
+        std::optional<QPointF> dragCentre;
     };
     std::optional<PendingAnimation> pendingAnimation_;
     bool animationEnabled_ = true;
