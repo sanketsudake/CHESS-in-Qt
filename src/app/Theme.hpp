@@ -18,8 +18,7 @@ struct Theme {
     // The square the player has picked up.
     QColor selection;
 
-    // Where the selected piece may go. Empty squares get a dot in this colour,
-    // occupied ones a ring, so a capture reads differently from a quiet move.
+    // Where the selected piece may go. Quiet moves get a dot and captures get a ring.
     QColor legalTarget;
 
     // From and to of the move just played, so the board answers "what just

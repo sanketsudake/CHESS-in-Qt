@@ -10,7 +10,6 @@
 #include <QGraphicsRectItem>
 #include <QGraphicsSimpleTextItem>
 #include <QGraphicsSvgItem>
-#include <QLinearGradient>
 #include <QPen>
 #include <QPropertyAnimation>
 #include <QSvgRenderer>
@@ -24,16 +23,15 @@ namespace {
 // piece is never obscured by the marks that describe it.
 constexpr qreal kSquareZ = 0.0;
 constexpr qreal kLastMoveZ = 1.0;
-constexpr qreal kCheckZ = 2.0;
 constexpr qreal kSelectionZ = 3.0;
+constexpr qreal kCheckZ = 3.5;
+constexpr qreal kCoordinateZ = 4.0;
+constexpr qreal kTargetMarkZ = 5.0;
 constexpr qreal kPieceZ = 10.0;
-constexpr qreal kTargetMarkZ = 11.0;
 constexpr qreal kLiftedPieceZ = 20.0;
 
-constexpr qreal kCoordinateZ = 4.0;
-
-constexpr qreal kTargetDotDiameter = geometry::kSquareSize * 0.30;
-constexpr qreal kCaptureRingWidth = geometry::kSquareSize * 0.08;
+constexpr qreal kTargetDotDiameter = geometry::kSquareSize * 0.24;
+constexpr qreal kCaptureRingWidth = geometry::kSquareSize * 0.055;
 
 // Long enough to read as movement, short enough that a fast player never waits
 // for it. The piece is already on its destination as far as the rules are
@@ -44,8 +42,8 @@ constexpr int kMoveAnimationMs = 160;
 // glance, and a fast flash is unpleasant to sit next to.
 constexpr int kCheckPulseMs = 900;
 
-constexpr qreal kCoordinateFontSize = geometry::kSquareSize * 0.17;
-constexpr qreal kCoordinateInset = geometry::kSquareSize * 0.06;
+constexpr int kCoordinateFontSize = 16;
+constexpr qreal kCoordinateInset = geometry::kSquareSize * 0.035;
 
 } // namespace
 
@@ -81,36 +79,23 @@ void BoardScene::buildSquares()
     updateSquareColours();
 }
 
-// A square is filled with a gentle vertical gradient rather than a flat
-// colour, so the board catches the same light the pieces do. Kept subtle: at
-// eight percent either side of the base colour it reads as depth, and much
-// more than that reads as a gradient someone was pleased with.
-QBrush BoardScene::squareBrush(const QColor& base, const QRectF& rect)
-{
-    QLinearGradient gradient(rect.topLeft(), rect.bottomLeft());
-    gradient.setColorAt(0.0, base.lighter(108));
-    gradient.setColorAt(1.0, base.darker(106));
-    return {gradient};
-}
-
 void BoardScene::updateSquareColours()
 {
     for (auto it = squareItems_.constBegin(); it != squareItems_.constEnd(); ++it) {
         const auto square = static_cast<chess::Square>(it.key());
         const QRectF rect = geometry::squareRect(square, flipped_);
         it.value()->setRect(rect);
-        it.value()->setBrush(
-            squareBrush(chess::isLightSquare(square) ? theme_.lightSquare : theme_.darkSquare, rect));
+        it.value()->setBrush(chess::isLightSquare(square) ? theme_.lightSquare : theme_.darkSquare);
     }
 }
 
 // Coordinates are drawn inside the edge squares rather than in a margin, so
 // the board stays a plain 8x8 and nothing has to be reserved around it. Each
-// label takes the colour of the opposite square so it reads against its own.
+// label uses a higher contrast version of the opposite square's colour.
 void BoardScene::buildCoordinates()
 {
     QFont font;
-    font.setPointSizeF(kCoordinateFontSize);
+    font.setPixelSize(kCoordinateFontSize);
     font.setBold(true);
 
     for (int i = 0; i < chess::kBoardSize; ++i) {
@@ -145,7 +130,8 @@ void BoardScene::updateCoordinates()
         for (const Label& label : labels) {
             QGraphicsSimpleTextItem* item = coordinateItems_.at(index++);
             item->setText(label.text);
-            item->setBrush(chess::isLightSquare(label.square) ? theme_.darkSquare : theme_.lightSquare);
+            item->setBrush(chess::isLightSquare(label.square) ? theme_.darkSquare.darker(158)
+                                                              : theme_.lightSquare.lighter(128));
 
             const QRectF square = geometry::squareRect(label.square, flipped_);
             const QRectF bounds = item->boundingRect();
