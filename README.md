@@ -47,6 +47,24 @@ Its estimates are approximate.
 CINES recognises 22 common opening lines.
 Assistance is disabled during live timed games.
 
+## Practice and teach
+
+Choose **Puzzles** to open the daily position on a separate board.
+The 30 offline exercises include 15 mates in one and 15 mates in two.
+Play a forcing check.
+CINES plays the forced reply in two-move puzzles.
+Use **Hint**, **Retry** or **Next**, or select a puzzle from the list.
+Your progress stays on this device.
+
+Right-click a square to circle it.
+Drag with the right button to draw an arrow.
+Repeat a mark to remove it.
+A move clears the marks.
+On the main board you can also press Escape.
+
+**Statistics** counts completed local games and your results against the computer in the last 50 saves.
+Studies and unfinished games do not count.
+
 ## What it does
 
 Chess, by the actual rules.

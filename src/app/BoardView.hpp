@@ -4,6 +4,9 @@
 #include "chess/Types.hpp"
 
 #include <QGraphicsView>
+#include <QList>
+
+#include <utility>
 
 namespace cines {
 
@@ -21,6 +24,8 @@ class BoardView : public QGraphicsView {
 public:
     BoardView(GameController& controller, BoardScene& scene, QWidget* parent = nullptr);
 
+    [[nodiscard]] qsizetype markCount() const { return marks_.size(); }
+    void clearMarks();
     [[nodiscard]] QSize sizeHint() const override;
 
 protected:
@@ -28,6 +33,7 @@ protected:
     // whole reason the scene works in its own coordinate space.
     void resizeEvent(QResizeEvent* event) override;
 
+    void drawForeground(QPainter* painter, const QRectF& rect) override;
     void mousePressEvent(QMouseEvent* event) override;
     void mouseMoveEvent(QMouseEvent* event) override;
     void mouseReleaseEvent(QMouseEvent* event) override;
@@ -59,6 +65,10 @@ private:
     // measured from here: measuring from the square's centre instead would
     // mean any press away from dead centre already exceeded the threshold.
     QPoint pressedAt_;
+
+    // Keep marks in chess coordinates so they follow the board when flipped.
+    chess::Square markFrom_ = chess::Square::None;
+    QList<std::pair<chess::Square, chess::Square>> marks_;
 };
 
 } // namespace cines

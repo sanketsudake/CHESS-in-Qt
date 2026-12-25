@@ -24,6 +24,8 @@ qt_add_library(cines_app STATIC
   ReviewPanel.hpp
   Study.cpp
   Study.hpp
+  Training.cpp
+  Training.hpp
   Engine.cpp
   Engine.hpp
   NewGameDialog.cpp

@@ -25,6 +25,7 @@ QJsonObject encode(const SavedGame& record)
         {QStringLiteral("id"), record.id.toString()},
         {QStringLiteral("saved"), QDateTime::currentDateTimeUtc().toString(Qt::ISODate)},
         {QStringLiteral("result"), record.result},
+        {QStringLiteral("outcome"), static_cast<int>(record.outcome())},
         {QStringLiteral("study"), record.study},
         {QStringLiteral("headers"), record.headers},
         {QStringLiteral("start"), QString::fromStdString(chess::fen::serialise(record.game.startPosition()))},
@@ -40,6 +41,16 @@ QJsonObject encode(const SavedGame& record)
     };
 }
 } // namespace
+
+chess::Outcome SavedGame::outcome() const
+{
+    const auto player = game.sideToMove();
+    auto reason = game.terminalReason();
+    if (reason == chess::TerminalReason::None && options.seconds > 0
+        && remaining[static_cast<std::size_t>(player)] == 0)
+        reason = chess::TerminalReason::TimeForfeit;
+    return chess::outcomeFor(reason, player);
+}
 
 GameArchive::GameArchive(QString path)
     : path_(std::move(path))

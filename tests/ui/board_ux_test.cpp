@@ -1,11 +1,13 @@
 #include "BoardGeometry.hpp"
 #include "BoardScene.hpp"
+#include "BoardView.hpp"
 #include "GameController.hpp"
 #include "Theme.hpp"
 
 #include <QGraphicsSimpleTextItem>
 #include <QGraphicsSvgItem>
 #include <QSignalSpy>
+#include <QTest>
 
 #include <gtest/gtest.h>
 
@@ -13,6 +15,33 @@ namespace cines {
 namespace {
 
 using chess::Square;
+
+TEST(BoardMarks, MarksToggleAndTrackBoardOrientationWithoutMovingPieces)
+{
+    GameController game;
+    BoardScene scene(game);
+    BoardView view(game, scene);
+    view.resize(500, 500);
+    view.show();
+    const auto point
+        = [&](Square square) { return view.mapFromScene(geometry::squareCentre(square, scene.isFlipped())); };
+    const auto circle
+        = [&] { QTest::mouseClick(view.viewport(), Qt::RightButton, Qt::NoModifier, point(Square::E2)); };
+    circle();
+    EXPECT_EQ(view.markCount(), 1);
+    scene.setFlipped(true);
+    circle();
+    EXPECT_EQ(view.markCount(), 0);
+    QTest::mousePress(view.viewport(), Qt::RightButton, Qt::NoModifier, point(Square::E2));
+    QTest::mouseRelease(view.viewport(), Qt::RightButton, Qt::NoModifier, point(Square::E4));
+    circle();
+    EXPECT_EQ(view.markCount(), 2);
+    EXPECT_FALSE(view.grab().isNull());
+    EXPECT_EQ(game.currentPly(), 0U);
+    game.selectSquare(Square::E2);
+    ASSERT_TRUE(game.moveTo(Square::E4));
+    EXPECT_EQ(view.markCount(), 0);
+}
 
 // Collects the coordinate labels, which are the only simple-text items on the
 // board.

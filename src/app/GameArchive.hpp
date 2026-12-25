@@ -16,6 +16,8 @@ struct SavedGame {
     QString result;
     bool study = false;
     QJsonObject headers;
+
+    [[nodiscard]] chess::Outcome outcome() const;
 };
 
 // Archive records contain moves, never a program path. Loading a record
