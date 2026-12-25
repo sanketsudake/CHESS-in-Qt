@@ -5,6 +5,7 @@
 #include "GameController.hpp"
 
 #include <QMouseEvent>
+#include <QPainter>
 #include <QResizeEvent>
 
 namespace cines {
@@ -32,6 +33,7 @@ BoardView::BoardView(GameController& controller, BoardScene& scene, QWidget* par
     // drag must not be interpreted as a rubber band selection.
     setDragMode(QGraphicsView::NoDrag);
 
+    connect(&controller, &GameController::positionChanged, this, &BoardView::clearMarks);
     connect(&scene, &BoardScene::draggedPieceInvalidated, this, &BoardView::cancelDrag);
 }
 
@@ -56,8 +58,45 @@ chess::Square BoardView::squareUnder(const QPoint& viewPosition) const
     return geometry::squareAt(mapToScene(viewPosition), boardScene_.isFlipped());
 }
 
+void BoardView::clearMarks()
+{
+    markFrom_ = chess::Square::None;
+    marks_.clear();
+    viewport()->update();
+}
+
+void BoardView::drawForeground(QPainter* painter, const QRectF&)
+{
+    const QColor ink(0, 158, 130, 218);
+    for (const auto& [from, to] : marks_) {
+        const QLineF line(geometry::squareCentre(from, boardScene_.isFlipped()),
+            geometry::squareCentre(to, boardScene_.isFlipped()));
+        painter->save();
+        painter->setPen(QPen(ink, 10, Qt::SolidLine, Qt::RoundCap));
+        painter->setBrush(Qt::NoBrush);
+        if (from == to) {
+            painter->drawEllipse(line.p1(), 42, 42);
+        } else {
+            painter->translate(line.p1());
+            painter->rotate(-line.angle());
+            const auto length = line.length();
+            painter->drawLine(QLineF(0, 0, length - 28, 0));
+            painter->setBrush(ink);
+            painter->setPen(Qt::NoPen);
+            painter->drawPolygon(QPolygonF{{length, 0}, {length - 29, -19}, {length - 29, 19}});
+        }
+        painter->restore();
+    }
+}
+
 void BoardView::mousePressEvent(QMouseEvent* event)
 {
+    if (event->button() == Qt::RightButton) {
+        cancelDrag();
+        markFrom_ = squareUnder(event->pos());
+        event->accept();
+        return;
+    }
     if (event->button() != Qt::LeftButton) {
         QGraphicsView::mousePressEvent(event);
         return;
@@ -114,6 +153,19 @@ void BoardView::cancelDrag()
 
 void BoardView::mouseReleaseEvent(QMouseEvent* event)
 {
+    if (event->button() == Qt::RightButton) {
+        cancelDrag();
+        const auto from = std::exchange(markFrom_, chess::Square::None);
+        const auto to = squareUnder(event->pos());
+        if (chess::isValid(from) && chess::isValid(to)) {
+            const auto mark = std::pair{from, to};
+            if (!marks_.removeOne(mark))
+                marks_.append(mark);
+            viewport()->update();
+        }
+        event->accept();
+        return;
+    }
     if (event->button() != Qt::LeftButton) {
         // A right or middle button coming up during a drag ends it. Leaving
         // the drag live would let the eventual left release play a move to
