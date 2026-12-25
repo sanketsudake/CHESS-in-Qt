@@ -46,6 +46,7 @@ endif()
 if(CINES_BUILD_APP)
   add_executable(ui_test
     ui/ui_test_main.cpp
+    ui/engine_test.cpp
     ui/game_controller_test.cpp
     ui/board_scene_test.cpp
     ui/board_ux_test.cpp

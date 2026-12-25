@@ -1,6 +1,7 @@
 #include "CapturedTray.hpp"
 
 #include "GameController.hpp"
+#include "NewGameDialog.hpp"
 #include "PieceRenderer.hpp"
 
 #include "chess/Rules.hpp"
@@ -117,7 +118,10 @@ void CapturedTray::paintEvent(QPaintEvent* /*event*/)
     label.setBold(active);
     painter.setFont(label);
     painter.setPen(palette().color(QPalette::WindowText));
-    const QString player = side_ == chess::Color::White ? tr("White") : tr("Black");
+    const auto& match = controller_.options();
+    const QString player = match.computer == side_
+        ? tr("%1 · %2").arg(match.stockfish.isEmpty() ? tr("CPU") : tr("Stockfish"), levelName(match.level))
+        : (side_ == chess::Color::White ? tr("White") : tr("Black"));
     painter.drawText(QRect(0, 0, width(), height() - kIconSize), Qt::AlignLeft | Qt::AlignVCenter, player);
     if (active) {
         painter.setPen(palette().color(QPalette::Link));

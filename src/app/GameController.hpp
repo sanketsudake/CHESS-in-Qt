@@ -1,6 +1,7 @@
 #pragma once
 
 #include "ChessMetaTypes.hpp"
+#include "Engine.hpp"
 #include "chess/Game.hpp"
 #include "chess/Rules.hpp"
 #include "chess/Types.hpp"
@@ -71,6 +72,13 @@ public:
 
 public slots:
     void newGame();
+    void startMatch(const MatchOptions& options);
+
+public:
+    [[nodiscard]] const MatchOptions& options() const { return options_; }
+    [[nodiscard]] bool computerTurn() const { return !isGameOver() && options_.computer == sideToMove(); }
+
+public slots:
 
     // Sets up a position directly, for "paste FEN". Does nothing and returns
     // false when the text is not a position, or describes a board that could
@@ -107,6 +115,7 @@ public slots:
 signals:
     // The board should redraw from scratch: a move, an undo, a new game.
     void positionChanged();
+    void engineUnavailable();
 
     void moveMade(const chess::Move& move, const QString& san);
 
@@ -130,6 +139,9 @@ private:
     void refreshAfterPositionChange();
     void setSelection(chess::Square square);
 
+    void announceMove();
+    Engine engine_;
+    MatchOptions options_;
     chess::Game game_;
 
     // Worked out once whenever the position changes, because deciding it means

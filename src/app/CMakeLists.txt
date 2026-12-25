@@ -1,4 +1,4 @@
-find_package(Qt6 6.8 REQUIRED COMPONENTS Widgets Svg SvgWidgets)
+find_package(Qt6 6.8 REQUIRED COMPONENTS Concurrent Widgets Svg SvgWidgets)
 
 qt_standard_project_setup()
 
@@ -16,6 +16,10 @@ endforeach()
 # renders from SVG at whatever scale the window happens to be, rather than from
 # pixmaps that would blur when resized.
 qt_add_library(cines_app STATIC
+  Engine.cpp
+  Engine.hpp
+  NewGameDialog.cpp
+  NewGameDialog.hpp
   MainWindow.cpp
   MainWindow.hpp
   BoardScene.cpp
@@ -47,6 +51,7 @@ target_include_directories(cines_app PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 
 target_link_libraries(cines_app PUBLIC
   cines::core
+  Qt6::Concurrent
   Qt6::Widgets
   Qt6::Svg
   Qt6::SvgWidgets
