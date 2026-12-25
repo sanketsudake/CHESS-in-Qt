@@ -3,6 +3,7 @@
 #include "GameController.hpp"
 #include "Theme.hpp"
 
+#include <QGraphicsEllipseItem>
 #include <QGraphicsSvgItem>
 
 #include <gtest/gtest.h>
@@ -47,6 +48,26 @@ TEST(BoardGeometry, PointsOffTheBoardBelongToNoSquare)
     EXPECT_EQ(geometry::squareAt(QPointF(10.0, -1.0), false), Square::None);
     EXPECT_EQ(geometry::squareAt(QPointF(geometry::kBoardSize + 1.0, 10.0), false), Square::None);
     EXPECT_EQ(geometry::squareAt(QPointF(10.0, geometry::kBoardSize + 1.0), false), Square::None);
+}
+
+TEST(BoardScene, EnPassantUsesACaptureRingAndThePawnAdvanceUsesADot)
+{
+    GameController controller;
+    ASSERT_TRUE(controller.setPositionFromFen(QStringLiteral("4k3/8/8/3pP3/8/8/8/4K3 w - d6 0 2")));
+    BoardScene scene(controller);
+    controller.selectSquare(Square::E5);
+    scene.updateSelection(controller.selectedSquare(), controller.legalTargets());
+    int marks = 0;
+    for (auto* item : scene.items()) {
+        auto* mark = qgraphicsitem_cast<QGraphicsEllipseItem*>(item);
+        if (mark == nullptr) {
+            continue;
+        }
+        ++marks;
+        const auto square = geometry::squareAt(mark->rect().center(), false);
+        EXPECT_EQ(mark->brush().style() == Qt::NoBrush, square == Square::D6);
+    }
+    EXPECT_EQ(marks, 2);
 }
 
 TEST(BoardScene, DrawsOnePieceItemPerOccupiedSquare)

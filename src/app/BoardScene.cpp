@@ -328,12 +328,14 @@ void BoardScene::updateSelection(chess::Square selected, const QList<chess::Squa
         selectionItems_.append(highlight);
     }
 
-    const chess::Board& board = controller_.position().board;
-
+    const auto& position = controller_.position();
+    const chess::Board& board = position.board;
+    const bool pawnSelected
+        = chess::isValid(selected) && board.pieceAt(selected).type == chess::PieceType::Pawn;
     for (const chess::Square target : targets) {
         const QRectF square = geometry::squareRect(target, flipped_);
-
-        if (board.isEmpty(target)) {
+        const bool enPassant = pawnSelected && target == position.enPassantTarget;
+        if (board.isEmpty(target) && !enPassant) {
             // A dot for a quiet move.
             const QRectF dot(square.center().x() - (kTargetDotDiameter / 2.0),
                 square.center().y() - (kTargetDotDiameter / 2.0), kTargetDotDiameter, kTargetDotDiameter);
