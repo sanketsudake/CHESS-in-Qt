@@ -2,25 +2,23 @@
 # which is what keeps googletest's warnings out of our build log.
 cmake_minimum_required(VERSION 3.25)
 
-# The version is normally injected by CI from the git tag (-DCINES_VERSION=1.2.3).
-# The fallback keeps local configure working on a fresh clone.
-if(NOT DEFINED CINES_VERSION)
-  set(CINES_VERSION "0.0.0")
+# Save the tag supplied by CI before project(CINES) sets CINES_VERSION
+# to the numeric version. Keep suffixes such as -rc1 in the UI and file metadata.
+if(DEFINED CINES_VERSION)
+  set(CINES_FULL_VERSION "${CINES_VERSION}")
+else()
+  set(CINES_FULL_VERSION "0.0.0")
 endif()
 
-# A release can be tagged v1.2.3-rc1, but project(VERSION) accepts digits and
-# dots and nothing else -- a suffix makes it a hard configure error. So the
-# full string is kept for anything a person reads, and project() is handed the
-# numeric part.
-string(REGEX MATCH "^[0-9]+(\\.[0-9]+)*" CINES_NUMERIC_VERSION "${CINES_VERSION}")
+string(REGEX MATCH "^[0-9]+(\\.[0-9]+)*" CINES_NUMERIC_VERSION "${CINES_FULL_VERSION}")
 if(NOT CINES_NUMERIC_VERSION)
   set(CINES_NUMERIC_VERSION "0.0.0")
 endif()
 
-project(Cines
+project(CINES
   VERSION ${CINES_NUMERIC_VERSION}
   DESCRIPTION "CINES - a two player chess game"
-  HOMEPAGE_URL "https://github.com/sanketsudake/CHESS-in-Qt"
+  HOMEPAGE_URL "https://github.com/sanketsudake/CINES"
   LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 20)
