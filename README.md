@@ -2,7 +2,10 @@
 
 Two player chess for the desktop, in Qt 6.
 
-![The board](screenshot/board.png)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="screenshot/board-dark.png">
+  <img alt="CINES chessboard after White castles kingside" src="screenshot/board.png">
+</picture>
 
 ## What it does
 

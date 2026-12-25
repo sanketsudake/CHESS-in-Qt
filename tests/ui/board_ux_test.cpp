@@ -142,6 +142,22 @@ TEST(BoardAnimation, WithAnimationOffThePieceIsAtItsDestinationImmediately)
     EXPECT_TRUE(geometry::squareRect(Square::E4, false).contains(drawn.center()));
 }
 
+TEST(BoardAnimation, DraggedPieceSettlesFromItsDropPoint)
+{
+    GameController controller;
+    BoardScene scene(controller);
+    controller.selectSquare(Square::E2);
+    scene.liftPiece(Square::E2);
+    const auto drop = geometry::squareCentre(Square::E4, false) + QPointF(10, 5);
+    scene.moveLiftedPieceTo(drop);
+    ASSERT_TRUE(controller.moveTo(Square::E4));
+    scene.noteMovePlayed(controller.lastMove()->move);
+    scene.rebuildPieces();
+    auto* pawn = scene.pieceItemAt(Square::E4);
+    ASSERT_NE(pawn, nullptr);
+    EXPECT_EQ(pawn->sceneBoundingRect().center(), drop);
+}
+
 TEST(BoardAnimation, WithAnimationOnThePieceStartsFromWhereItCameFrom)
 {
     GameController controller;

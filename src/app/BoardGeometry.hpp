@@ -17,7 +17,7 @@ inline constexpr qreal kBoardSize = kSquareSize * chess::kBoardSize;
 
 // Pieces are drawn a little smaller than their square so they do not touch the
 // edges of the highlight drawn behind them.
-inline constexpr qreal kPieceScale = 0.84;
+inline constexpr qreal kPieceScale = 0.91;
 
 [[nodiscard]] inline QRectF boardRect()
 {

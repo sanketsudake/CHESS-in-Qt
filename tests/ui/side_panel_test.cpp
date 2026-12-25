@@ -1,10 +1,15 @@
 #include "CapturedTray.hpp"
 #include "GameController.hpp"
+#include "MainWindow.hpp"
 #include "MoveListModel.hpp"
 #include "PieceRenderer.hpp"
 
 #include "chess/MoveGenerator.hpp"
 #include "chess/San.hpp"
+
+#include <QAction>
+#include <QLayout>
+#include <QTableView>
 
 #include <gtest/gtest.h>
 
@@ -33,6 +38,38 @@ void playAll(GameController& controller, const std::vector<std::string>& sanMove
             }
         }
         ASSERT_TRUE(played) << "could not play " << san;
+    }
+}
+
+TEST(SidePanel, FlippingSwapsTraysAndKeepsTheCurrentMove)
+{
+    MainWindow window;
+    window.show();
+    auto* controller = window.findChild<GameController*>();
+    auto* moves = window.findChild<QTableView*>();
+    const auto trays = window.findChildren<CapturedTray*>();
+    ASSERT_NE(controller, nullptr);
+    ASSERT_NE(moves, nullptr);
+    ASSERT_EQ(trays.size(), 2);
+    playAll(*controller, {"e4", "d5", "exd5"});
+
+    // White has taken one pawn. Use that to identify the trays in either orientation.
+    auto* white = trays.first()->materialLead() == 1 ? trays.first() : trays.last();
+    auto* black = white == trays.first() ? trays.last() : trays.first();
+    ASSERT_EQ(white->materialLead(), 1);
+    QAction* flip = nullptr;
+    for (auto* action : window.findChildren<QAction*>()) {
+        if (action->shortcut() == QKeySequence(Qt::Key_F)) {
+            flip = action;
+            break;
+        }
+    }
+    ASSERT_NE(flip, nullptr);
+    for (bool flipped : {true, false}) {
+        flip->setChecked(flipped);
+        moves->parentWidget()->layout()->activate();
+        EXPECT_EQ(white->y() < black->y(), flipped);
+        EXPECT_EQ(moves->currentIndex().data().toString(), QStringLiteral("exd5"));
     }
 }
 

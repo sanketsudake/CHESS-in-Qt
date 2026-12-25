@@ -4,7 +4,6 @@
 #include "Theme.hpp"
 #include "chess/Types.hpp"
 
-#include <QBrush>
 #include <QGraphicsScene>
 #include <QHash>
 #include <QList>
@@ -83,7 +82,6 @@ private:
     void buildSquares();
     void buildCoordinates();
     void updateSquareColours();
-    [[nodiscard]] static QBrush squareBrush(const QColor& base, const QRectF& rect);
     void updateCoordinates();
     void updateLastMoveHighlight();
     void updateCheckHighlight();
@@ -117,6 +115,7 @@ private:
     struct PendingAnimation {
         chess::Move move;
         bool isUndo;
+        std::optional<QPointF> dragCentre;
     };
     std::optional<PendingAnimation> pendingAnimation_;
     bool animationEnabled_ = true;
