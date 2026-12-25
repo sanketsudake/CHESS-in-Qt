@@ -17,6 +17,7 @@ enum class TerminalReason : std::uint8_t {
     Stalemate,
     FiftyMoveRule,
     ThreefoldRepetition,
+    TimeForfeit,
     InsufficientMaterial,
 };
 
@@ -73,7 +74,7 @@ struct Material {
 // is never returned here.
 [[nodiscard]] TerminalReason terminalReason(const Position& position);
 
-// The result implied by a reason, given whose turn it is. Checkmate is a loss
+// The result implied by a reason, given whose turn it is. Checkmate and time forfeiture are losses
 // for the side to move; every other terminal reason is a draw.
 [[nodiscard]] Outcome outcomeFor(TerminalReason reason, Color sideToMove);
 

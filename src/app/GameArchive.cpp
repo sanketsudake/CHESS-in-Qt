@@ -1,0 +1,125 @@
+#include "GameArchive.hpp"
+
+#include "chess/Fen.hpp"
+
+#include <QDateTime>
+#include <QDir>
+#include <QFileInfo>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QSaveFile>
+
+namespace cines {
+namespace {
+constexpr int kMaxGames = 50;
+constexpr int kMaxPlies = 4096;
+
+QJsonObject encode(const SavedGame& record)
+{
+    const auto& options = record.options;
+    QJsonArray moves;
+    for (const auto& played : record.game.history()) {
+        moves.append(QString::fromStdString(played.move.toUci()));
+    }
+    return {
+        {QStringLiteral("id"), record.id.toString()},
+        {QStringLiteral("saved"), QDateTime::currentDateTimeUtc().toString(Qt::ISODate)},
+        {QStringLiteral("result"), record.result},
+        {QStringLiteral("start"), QString::fromStdString(chess::fen::serialise(record.game.startPosition()))},
+        {QStringLiteral("moves"), moves},
+        {QStringLiteral("ply"), static_cast<int>(record.game.currentPly())},
+        {QStringLiteral("computer"), options.computer ? static_cast<int>(*options.computer) : -1},
+        {QStringLiteral("stockfish"), !options.stockfish.isEmpty()},
+        {QStringLiteral("level"), static_cast<int>(options.level)},
+        {QStringLiteral("seconds"), options.seconds},
+        {QStringLiteral("increment"), options.increment},
+        {QStringLiteral("white"), record.remaining[0]},
+        {QStringLiteral("black"), record.remaining[1]},
+    };
+}
+} // namespace
+
+GameArchive::GameArchive(QString path)
+    : path_(std::move(path))
+{
+}
+
+QList<QJsonObject> GameArchive::entries() const
+{
+    QFile file(path_);
+    QList<QJsonObject> list;
+    if (!file.open(QIODevice::ReadOnly) || file.size() > 8 * 1024 * 1024)
+        return list;
+    const auto array = QJsonDocument::fromJson(file.readAll()).array();
+    for (const auto& item : array) {
+        if (item.isObject())
+            list.append(item.toObject());
+        if (list.size() == kMaxGames)
+            break;
+    }
+    return list;
+}
+
+bool GameArchive::save(const SavedGame& record)
+{
+    if (record.game.history().size() > kMaxPlies)
+        return false;
+    QJsonArray data{encode(record)};
+    for (const auto& item : entries()) {
+        if (item.value(QStringLiteral("id")).toString() != record.id.toString())
+            data.append(item);
+        if (data.size() == kMaxGames)
+            break;
+    }
+    if (!QDir().mkpath(QFileInfo(path_).absolutePath()))
+        return false;
+    const auto bytes = QJsonDocument(data).toJson(QJsonDocument::Compact);
+    QSaveFile file(path_);
+    return file.open(QIODevice::WriteOnly) && file.write(bytes) == bytes.size() && file.commit();
+}
+
+std::optional<SavedGame> GameArchive::decode(const QJsonObject& entry)
+{
+    SavedGame result;
+    result.id = QUuid(entry.value(QStringLiteral("id")).toString());
+    result.result = entry.value(QStringLiteral("result")).toString();
+    const auto fen = chess::fen::parse(entry.value(QStringLiteral("start")).toString().toStdString());
+    const auto* start = std::get_if<chess::Position>(&fen);
+    if (result.id.isNull() || !start || chess::validatePosition(*start) != chess::PositionError::None)
+        return {};
+    result.game.reset(*start);
+    const auto moves = entry.value(QStringLiteral("moves")).toArray();
+    if (moves.size() > kMaxPlies)
+        return {};
+    for (const auto& move : moves) {
+        if (result.game.isOver() || !result.game.playUci(move.toString().toStdString()))
+            return {};
+    }
+    const int ply = entry.value(QStringLiteral("ply")).toInt(-1);
+    if (ply < 0 || !result.game.goToPly(static_cast<std::size_t>(ply)))
+        return {};
+    auto& opts = result.options;
+    const int side = entry.value(QStringLiteral("computer")).toInt(-1);
+    const int level = entry.value(QStringLiteral("level")).toInt(-1);
+    if (side < -1 || side > 1 || level < 0 || level > 3)
+        return {};
+    if (side >= 0)
+        opts.computer = static_cast<chess::Color>(side);
+    opts.level = static_cast<Level>(level);
+    if (entry.value(QStringLiteral("stockfish")).toBool())
+        opts.stockfish = Engine::installedStockfish();
+    opts.seconds = entry.value(QStringLiteral("seconds")).toInt();
+    opts.increment = entry.value(QStringLiteral("increment")).toInt();
+    result.remaining = {entry.value(QStringLiteral("white")).toInteger(-1),
+        entry.value(QStringLiteral("black")).toInteger(-1)};
+    if (opts.seconds > 0 && result.game.canRedo())
+        return {};
+    if (opts.seconds < 0 || opts.seconds > 86400 || opts.increment < 0 || opts.increment > 3600)
+        return {};
+    for (auto time : result.remaining) {
+        if (time < 0 || time > 86400000LL + static_cast<qint64>(kMaxPlies) * opts.increment * 1000)
+            return {};
+    }
+    return result;
+}
+} // namespace cines

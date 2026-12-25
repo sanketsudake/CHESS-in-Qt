@@ -13,14 +13,18 @@
 #include <QApplication>
 #include <QClipboard>
 #include <QCloseEvent>
+#include <QDateTime>
 #include <QGuiApplication>
 #include <QHBoxLayout>
 #include <QHeaderView>
+#include <QInputDialog>
+#include <QJsonArray>
 #include <QLabel>
 #include <QMenuBar>
 #include <QMessageBox>
 #include <QPushButton>
 #include <QSettings>
+#include <QStandardPaths>
 #include <QStatusBar>
 #include <QStyleHints>
 #include <QTableView>
@@ -32,6 +36,8 @@ namespace cines {
 
 MainWindow::MainWindow(QWidget* parent)
     : QMainWindow(parent)
+    , archive_(
+          QStandardPaths::writableLocation(QStandardPaths::AppDataLocation) + QStringLiteral("/games.json"))
     , controller_(new GameController(this))
     , scene_(new BoardScene(*controller_, this))
     , view_(new BoardView(*controller_, *scene_, this))
@@ -58,6 +64,15 @@ MainWindow::MainWindow(QWidget* parent)
         [this, status] { status->setText(controller_->statusText()); });
 
     connect(controller_, &GameController::positionChanged, this, &MainWindow::onPositionChanged);
+    connect(controller_, &GameController::positionChanged, this, &MainWindow::saveGame);
+    connect(controller_, &GameController::moveMade, this, [this] {
+        if (soundAction_->isChecked())
+            QApplication::beep();
+    });
+    connect(controller_, &GameController::clockChanged, this, [this] {
+        whiteTray_->update();
+        blackTray_->update();
+    });
     connect(controller_, &GameController::selectionChanged, scene_, &BoardScene::updateSelection);
     connect(controller_, &GameController::gameOver, this, &MainWindow::onGameOver);
     connect(controller_, &GameController::promotionRequested, this, &MainWindow::onPromotionRequested);
@@ -93,13 +108,18 @@ MainWindow::MainWindow(QWidget* parent)
 QWidget* MainWindow::buildSidePanel()
 {
     auto* panel = new QWidget(this);
-    panel->setFixedWidth(240);
+    panel->setFixedWidth(266);
 
     auto* outer = new QVBoxLayout(panel);
     outer->setContentsMargins(8, 0, 0, 0);
     auto* start = new QPushButton(tr("New game…"), panel);
     connect(start, &QPushButton::clicked, newAction_, &QAction::trigger);
-    outer->addWidget(start);
+    auto* recent = new QPushButton(tr("Recent games"), panel);
+    connect(recent, &QPushButton::clicked, this, &MainWindow::openHistory);
+    auto* actions = new QHBoxLayout;
+    actions->addWidget(start);
+    actions->addWidget(recent);
+    outer->addLayout(actions);
     auto* layout = new QVBoxLayout;
     outer->addLayout(layout, 1);
 
@@ -147,6 +167,55 @@ void MainWindow::jumpToMove(const QModelIndex& index)
     controller_->goToPly(ply);
 }
 
+void MainWindow::saveGame()
+{
+    if (controller_->history().empty() && !controller_->isGameOver() && !controller_->liveTimed())
+        return;
+    if (!archive_.save(controller_->snapshot())) {
+        statusBar()->showMessage(tr("Could not save the game. Use Copy Game to keep the moves."), 6000);
+    }
+}
+
+void MainWindow::openHistory()
+{
+    const auto entries = archive_.entries();
+    if (entries.isEmpty()) {
+        QMessageBox::information(
+            this, tr("Recent games"), tr("Your games appear here after the first move."));
+        return;
+    }
+    QStringList labels;
+    for (const auto& entry : entries) {
+        const auto date = QDateTime::fromString(entry.value(QStringLiteral("saved")).toString(), Qt::ISODate)
+                              .toLocalTime();
+        const auto result = entry.value(QStringLiteral("result")).toString();
+        labels << tr("%1.  %2   ·   %3   ·   %4")
+                      .arg(labels.size() + 1)
+                      .arg(date.toString(QStringLiteral("d MMM  HH:mm")),
+                          entry.value(QStringLiteral("computer")).toInt(-1) < 0 ? tr("Local")
+                                                                                : tr("Computer"),
+                          result.isEmpty()
+                              ? tr("Resume at ply %1").arg(entry.value(QStringLiteral("ply")).toInt())
+                              : result);
+    }
+    bool ok = false;
+    const auto choice = QInputDialog::getItem(
+        this, tr("Recent games"), tr("Choose a game to resume or review"), labels, 0, false, &ok);
+    if (!ok)
+        return;
+    auto saved = GameArchive::decode(entries.at(labels.indexOf(choice)));
+    if (!saved) {
+        QMessageBox::warning(this, tr("Recent games"), tr("The saved moves are invalid."));
+        return;
+    }
+    if (saved->id == controller_->snapshot().id)
+        return;
+    saveGame();
+    if (saved->options.computer)
+        flipAction_->setChecked(saved->options.computer == chess::Color::White);
+    controller_->restore(*saved);
+}
+
 void MainWindow::chooseNewGame()
 {
     const auto options = chooseMatch(this, controller_->options());
@@ -155,6 +224,7 @@ void MainWindow::chooseNewGame()
     if (options->computer) {
         flipAction_->setChecked(options->computer == chess::Color::White);
     }
+    saveGame();
     controller_->startMatch(*options);
 }
 
@@ -166,6 +236,7 @@ void MainWindow::buildMenus()
     newAction_->setShortcut(QKeySequence::New);
     connect(newAction_, &QAction::triggered, this, &MainWindow::chooseNewGame);
 
+    gameMenu->addAction(tr("Recent games…"), this, &MainWindow::openHistory);
     gameMenu->addSeparator();
 
     undoAction_ = gameMenu->addAction(tr("&Undo"));
@@ -198,6 +269,9 @@ void MainWindow::buildMenus()
     flipAction_->setChecked(scene_->isFlipped());
     connect(flipAction_, &QAction::toggled, scene_, &BoardScene::setFlipped);
 
+    soundAction_ = viewMenu->addAction(tr("Move sound"));
+    soundAction_->setCheckable(true);
+    soundAction_->setChecked(QSettings().value(QStringLiteral("view/sound"), false).toBool());
     viewMenu->addSeparator();
 
     // Exclusive, because a board has one appearance at a time. Follow System
@@ -301,6 +375,8 @@ void MainWindow::saveSettings() const
 
 void MainWindow::closeEvent(QCloseEvent* event)
 {
+    saveGame();
+    QSettings().setValue(QStringLiteral("view/sound"), soundAction_->isChecked());
     saveSettings();
     QMainWindow::closeEvent(event);
 }
@@ -311,6 +387,8 @@ void MainWindow::onPositionChanged()
 
     // The panel is derived from the same position, so it is refreshed here
     // rather than kept in step by its own signal wiring.
+    moveListView_->setSelectionMode(
+        controller_->liveTimed() ? QAbstractItemView::NoSelection : QAbstractItemView::SingleSelection);
     moveListModel_->refresh();
     moveListView_->setCurrentIndex(moveListModel_->indexOfCurrentPly());
     whiteTray_->refresh();

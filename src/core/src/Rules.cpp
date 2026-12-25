@@ -233,6 +233,7 @@ Outcome outcomeFor(TerminalReason reason, Color sideToMove)
     switch (reason) {
     case TerminalReason::None:
         return Outcome::Ongoing;
+    case TerminalReason::TimeForfeit:
     case TerminalReason::Checkmate:
         return sideToMove == Color::White ? Outcome::BlackWins : Outcome::WhiteWins;
     case TerminalReason::Stalemate:

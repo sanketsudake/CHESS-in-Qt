@@ -17,6 +17,8 @@ struct MatchOptions {
     std::optional<chess::Color> computer;
     Level level = Level::Casual;
     QString stockfish;
+    int seconds = 0;
+    int increment = 0;
 };
 
 struct Suggestion {

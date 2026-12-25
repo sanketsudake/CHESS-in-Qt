@@ -1,6 +1,7 @@
 #pragma once
 
 #include "ChessMetaTypes.hpp"
+#include "GameArchive.hpp"
 #include "Theme.hpp"
 #include "chess/Rules.hpp"
 #include "chess/Types.hpp"
@@ -41,6 +42,8 @@ private slots:
     void onPromotionRequested(chess::Square from, chess::Square to, chess::Color color);
 
 private:
+    void saveGame();
+    void openHistory();
     void chooseNewGame();
     void buildMenus();
     QWidget* buildSidePanel();
@@ -57,6 +60,8 @@ private:
     void restoreSettings();
     void saveSettings() const;
 
+    GameArchive archive_;
+    QAction* soundAction_ = nullptr;
     GameController* controller_;
     BoardScene* scene_;
     BoardView* view_;
