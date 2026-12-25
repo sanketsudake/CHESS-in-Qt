@@ -71,6 +71,8 @@ public:
     // the tag pairs.
     [[nodiscard]] QString pgn() const;
 
+    [[nodiscard]] const chess::Game& game() const { return game_; }
+    [[nodiscard]] bool studying() const { return study_; }
     [[nodiscard]] SavedGame snapshot() const;
     void restore(const SavedGame& saved);
     [[nodiscard]] bool liveTimed() const { return options_.seconds > 0 && !isGameOver(); }
@@ -145,6 +147,8 @@ private:
     void beginReview();
     MatchClock clock_;
     QTimer tick_;
+    bool study_ = false;
+    QJsonObject headers_;
     QUuid gameId_ = QUuid::createUuid();
     void setSelection(chess::Square square);
 

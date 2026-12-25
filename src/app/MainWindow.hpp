@@ -42,6 +42,8 @@ private slots:
     void onPromotionRequested(chess::Square from, chess::Square to, chess::Color color);
 
 private:
+    void openPgn();
+    void savePgn();
     void saveGame();
     void openHistory();
     void chooseNewGame();

@@ -60,13 +60,15 @@ int evaluate(const chess::Position& pos, int depth, int alpha, int beta, const s
     return alpha;
 }
 
-chess::Move localMove(const chess::Position& pos, Level level, const std::atomic_bool& cancelled)
+Suggestion localMove(const chess::Position& pos, Level level, const std::atomic_bool& cancelled,
+    std::optional<chess::Move> compare)
 {
     const auto moves = chess::generateLegalMoves(pos);
     constexpr std::array<int, 4> noise{350, 65, 15, 4};
     const auto index = static_cast<std::size_t>(level);
     const int depth = std::max(0, static_cast<int>(level) - 1);
     int best = -kInfinity;
+    int compared = -kInfinity;
     chess::Move choice;
     for (const auto& move : moves) {
         if (cancelled) {
@@ -74,13 +76,15 @@ chess::Move localMove(const chess::Position& pos, Level level, const std::atomic
         }
         const auto next = chess::applyMove(pos, move);
         const int score = -evaluate(next, depth, -kInfinity, kInfinity, cancelled)
-            + QRandomGenerator::global()->bounded(noise[index]);
+            + (compare ? 0 : QRandomGenerator::global()->bounded(noise[index]));
+        if (compare && *compare == move)
+            compared = score;
         if (score > best) {
             best = score;
             choice = move;
         }
     }
-    return choice;
+    return {choice, false, best, compared == -kInfinity ? 0 : best - compared};
 }
 
 // Run UCI on the worker thread. Limit both startup and search time so an
@@ -161,7 +165,7 @@ void Engine::cancel()
     }
 }
 
-void Engine::search(const chess::Game& game, const MatchOptions& options)
+void Engine::search(const chess::Game& game, const MatchOptions& options, std::optional<chess::Move> compare)
 {
     cancel();
     request_ = std::make_shared<std::atomic_bool>(false);
@@ -174,13 +178,15 @@ void Engine::search(const chess::Game& game, const MatchOptions& options)
             emit ready(watcher->result());
         }
     });
-    watcher->setFuture(QtConcurrent::run([game, options, request]() -> Suggestion {
-        if (!options.stockfish.isEmpty() && !*request) {
+    watcher->setFuture(QtConcurrent::run([game, options, request, compare]() -> Suggestion {
+        if (!compare && !options.stockfish.isEmpty() && !*request) {
             if (auto reply = askStockfish(game, options, *request)) {
                 return {*reply, false};
             }
         }
-        return {localMove(game.position(), options.level, *request), !options.stockfish.isEmpty()};
+        auto suggestion = localMove(game.position(), options.level, *request, compare);
+        suggestion.usedFallback = !compare && !options.stockfish.isEmpty();
+        return suggestion;
     }));
 }
 } // namespace cines

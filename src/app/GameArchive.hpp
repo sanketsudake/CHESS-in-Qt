@@ -14,6 +14,8 @@ struct SavedGame {
     MatchOptions options;
     Times remaining{};
     QString result;
+    bool study = false;
+    QJsonObject headers;
 };
 
 // Archive records contain moves, never a program path. Loading a record
