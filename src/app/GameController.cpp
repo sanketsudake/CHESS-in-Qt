@@ -23,10 +23,26 @@ GameController::GameController(QObject* parent)
     : QObject(parent)
     , terminalReason_(game_.terminalReason())
 {
+    connect(&engine_, &Engine::ready, this, [this](const Suggestion& answer) {
+        if (!computerTurn() || canRedo() || !game_.play(answer.move)) {
+            return;
+        }
+        if (answer.usedFallback) {
+            options_.stockfish.clear();
+            emit engineUnavailable();
+        }
+        announceMove();
+    });
 }
 
 void GameController::newGame()
 {
+    startMatch({});
+}
+
+void GameController::startMatch(const MatchOptions& options)
+{
+    options_ = options;
     game_.reset();
     pendingPromotion_.reset();
     refreshAfterPositionChange();
@@ -55,6 +71,7 @@ bool GameController::setPositionFromFen(const QString& text)
     }
 
     lastPositionError_.clear();
+    options_ = {};
     game_.reset(position);
     pendingPromotion_.reset();
     refreshAfterPositionChange();
@@ -65,7 +82,7 @@ void GameController::selectSquare(chess::Square square)
 {
     // Picking up a piece is only meaningful for the side to move, and only
     // when it has somewhere to go. Anything else is a click on the board.
-    if (!chess::isValid(square) || isGameOver()) {
+    if (!chess::isValid(square) || isGameOver() || computerTurn()) {
         clearSelection();
         return;
     }
@@ -140,9 +157,7 @@ bool GameController::moveTo(chess::Square square)
         return false;
     }
 
-    const chess::PlayedMove& played = game_.history().back();
-    emit moveMade(played.move, QString::fromStdString(played.san));
-    refreshAfterPositionChange();
+    announceMove();
     return true;
 }
 
@@ -168,6 +183,11 @@ void GameController::finishPromotion(chess::PieceType piece)
         return;
     }
 
+    announceMove();
+}
+
+void GameController::announceMove()
+{
     const chess::PlayedMove& played = game_.history().back();
     emit moveMade(played.move, QString::fromStdString(played.san));
     refreshAfterPositionChange();
@@ -184,6 +204,10 @@ void GameController::undo()
         return;
     }
 
+    // Take back a reply and the human move that prompted it together.
+    if (options_.computer == sideToMove() && game_.canUndo()) {
+        game_.undo();
+    }
     pendingPromotion_.reset();
     if (move) {
         emit moveUndone(*move);
@@ -197,6 +221,9 @@ void GameController::redo()
         return;
     }
 
+    if (options_.computer == sideToMove() && game_.canRedo()) {
+        game_.redo();
+    }
     const chess::PlayedMove* replayed = game_.lastMove();
     if (replayed != nullptr) {
         emit moveMade(replayed->move, QString::fromStdString(replayed->san));
@@ -215,6 +242,7 @@ void GameController::goToPly(std::size_t ply)
 
 void GameController::refreshAfterPositionChange()
 {
+    engine_.cancel();
     terminalReason_ = game_.terminalReason();
 
     // Any change of position invalidates the selection, because the piece that
@@ -223,6 +251,9 @@ void GameController::refreshAfterPositionChange()
     legalTargets_.clear();
 
     emit selectionChanged(selected_, legalTargets_);
+    if (computerTurn() && !canRedo()) {
+        engine_.search(game_, options_);
+    }
     emit positionChanged();
 
     if (terminalReason_ != chess::TerminalReason::None) {
@@ -250,6 +281,10 @@ QString GameController::statusText() const
         return tr("Draw — neither side can force mate");
     case chess::TerminalReason::None:
         break;
+    }
+
+    if (computerTurn()) {
+        return canRedo() ? tr("Reviewing game • Redo to continue") : tr("Computer is thinking…");
     }
 
     if (isInCheck(sideToMove())) {

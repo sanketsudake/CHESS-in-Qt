@@ -5,6 +5,7 @@
 #include "CapturedTray.hpp"
 #include "GameController.hpp"
 #include "MoveListModel.hpp"
+#include "NewGameDialog.hpp"
 #include "PieceRenderer.hpp"
 #include "PromotionDialog.hpp"
 
@@ -18,6 +19,7 @@
 #include <QLabel>
 #include <QMenuBar>
 #include <QMessageBox>
+#include <QPushButton>
 #include <QSettings>
 #include <QStatusBar>
 #include <QStyleHints>
@@ -81,6 +83,9 @@ MainWindow::MainWindow(QWidget* parent)
         }
     });
 
+    connect(controller_, &GameController::engineUnavailable, this, [this] {
+        statusBar()->showMessage(tr("Stockfish unavailable. Using the built-in opponent."), 5000);
+    });
     applyTheme();
     onPositionChanged();
 }
@@ -90,8 +95,13 @@ QWidget* MainWindow::buildSidePanel()
     auto* panel = new QWidget(this);
     panel->setFixedWidth(240);
 
-    auto* layout = new QVBoxLayout(panel);
-    layout->setContentsMargins(8, 0, 0, 0);
+    auto* outer = new QVBoxLayout(panel);
+    outer->setContentsMargins(8, 0, 0, 0);
+    auto* start = new QPushButton(tr("New game…"), panel);
+    connect(start, &QPushButton::clicked, newAction_, &QAction::trigger);
+    outer->addWidget(start);
+    auto* layout = new QVBoxLayout;
+    outer->addLayout(layout, 1);
 
     blackTray_ = new CapturedTray(*controller_, scene_->renderer(), chess::Color::Black, panel);
     whiteTray_ = new CapturedTray(*controller_, scene_->renderer(), chess::Color::White, panel);
@@ -137,13 +147,24 @@ void MainWindow::jumpToMove(const QModelIndex& index)
     controller_->goToPly(ply);
 }
 
+void MainWindow::chooseNewGame()
+{
+    const auto options = chooseMatch(this, controller_->options());
+    if (!options)
+        return;
+    if (options->computer) {
+        flipAction_->setChecked(options->computer == chess::Color::White);
+    }
+    controller_->startMatch(*options);
+}
+
 void MainWindow::buildMenus()
 {
     QMenu* gameMenu = menuBar()->addMenu(tr("&Game"));
 
-    QAction* newGame = gameMenu->addAction(tr("&New Game"));
-    newGame->setShortcut(QKeySequence::New);
-    connect(newGame, &QAction::triggered, controller_, &GameController::newGame);
+    newAction_ = gameMenu->addAction(tr("&New Game…"));
+    newAction_->setShortcut(QKeySequence::New);
+    connect(newAction_, &QAction::triggered, this, &MainWindow::chooseNewGame);
 
     gameMenu->addSeparator();
 
@@ -306,7 +327,17 @@ void MainWindow::onGameOver(chess::Outcome outcome, chess::TerminalReason reason
 
     // The status bar already carries the detail; the box is what makes the end
     // of the game impossible to miss.
-    QMessageBox::information(this, tr("Game over"), controller_->statusText());
+    QMessageBox result(
+        QMessageBox::Information, tr("Game over"), controller_->statusText(), QMessageBox::NoButton, this);
+    auto* rematch = result.addButton(tr("Rematch"), QMessageBox::AcceptRole);
+    auto* start = result.addButton(tr("New game…"), QMessageBox::ActionRole);
+    result.addButton(tr("Review game"), QMessageBox::RejectRole);
+    result.exec();
+    if (result.clickedButton() == rematch) {
+        controller_->startMatch(controller_->options());
+    } else if (result.clickedButton() == start) {
+        chooseNewGame();
+    }
 }
 
 void MainWindow::onPromotionRequested(chess::Square from, chess::Square to, chess::Color color)

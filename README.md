@@ -1,11 +1,23 @@
 # CINES — Desktop Chess
 
-CINES is a two-player chess game built with Qt 6.
+Play chess offline against a friend or a computer on Linux, macOS and Windows.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="screenshot/board-dark.png">
   <img alt="CINES chessboard after White castles kingside" src="screenshot/board.png">
 </picture>
+
+## Start a game
+
+Choose **New game** and select two players or a computer opponent.
+Play White, Black or a random colour at one of four difficulty levels.
+The built-in opponent works without downloads.
+For stronger play, install [Stockfish](https://stockfishchess.org/download/) separately.
+CINES looks for it on your system, or you can select a trusted executable in the dialog.
+If the engine fails, the built-in opponent finishes the game.
+
+Undo takes back your last turn and the computer reply together.
+At the end, choose **Rematch**, **Review game** or **New game**.
 
 ## What it does
 

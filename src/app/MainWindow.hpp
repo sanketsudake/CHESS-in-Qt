@@ -41,6 +41,7 @@ private slots:
     void onPromotionRequested(chess::Square from, chess::Square to, chess::Color color);
 
 private:
+    void chooseNewGame();
     void buildMenus();
     QWidget* buildSidePanel();
     void copyFenToClipboard();
@@ -64,6 +65,7 @@ private:
     CapturedTray* whiteTray_ = nullptr;
     CapturedTray* blackTray_ = nullptr;
 
+    QAction* newAction_ = nullptr;
     QAction* undoAction_ = nullptr;
     QAction* redoAction_ = nullptr;
     QAction* flipAction_ = nullptr;
