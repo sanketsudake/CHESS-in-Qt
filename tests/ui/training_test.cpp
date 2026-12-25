@@ -1,0 +1,175 @@
+#include "Training.hpp"
+
+#include "BoardGeometry.hpp"
+#include "BoardScene.hpp"
+#include "BoardView.hpp"
+#include "GameController.hpp"
+
+#include <QApplication>
+#include <QComboBox>
+#include <QDialog>
+#include <QLabel>
+#include <QSettings>
+#include <QTemporaryDir>
+#include <QTest>
+#include <QTimer>
+
+#include <gtest/gtest.h>
+
+namespace cines {
+namespace {
+
+using chess::Square;
+
+TEST(Training, DailyRotationCoversTheWholeCollection)
+{
+    QSet<int> seen;
+    const QDate start(2026, 12, 22);
+    for (int i = 0; i < 30; ++i)
+        seen.insert(dailyExercise(start.addDays(i)));
+    EXPECT_EQ(seen.size(), 30);
+    EXPECT_EQ(dailyExercise(start), dailyExercise(start.addDays(30)));
+}
+
+// Check all first moves, including quiet moves. A valid alternative should
+// never be rejected as a wrong answer by a puzzle with one recorded line.
+bool canMateInOne(const chess::Position& position)
+{
+    for (const auto move : chess::generateLegalMoves(position)) {
+        const auto end = chess::applyMove(position, move);
+        if (chess::isInCheck(end) && chess::generateLegalMoves(end).size() == 0)
+            return true;
+    }
+    return false;
+}
+
+int countWinningStarts(const chess::Position& position)
+{
+    int count = 0;
+    for (const auto move : chess::generateLegalMoves(position)) {
+        const auto next = chess::applyMove(position, move);
+        const auto replies = chess::generateLegalMoves(next);
+        bool forced = replies.size() != 0;
+        for (const auto reply : replies) {
+            if (!canMateInOne(chess::applyMove(next, reply))) {
+                forced = false;
+                break;
+            }
+        }
+        if (forced)
+            ++count;
+    }
+    return count;
+}
+
+TEST(Training, EverySolutionIsLegalAndForcesMate)
+{
+    QSet<QString> positions;
+    int shortMates = 0;
+    for (const auto& exercise : exercises()) {
+        SCOPED_TRACE(exercise.fen);
+        GameController game;
+        const auto fen = QString::fromLatin1(exercise.fen);
+        ASSERT_TRUE(game.setPositionFromFen(fen));
+        positions.insert(fen);
+        auto replay = game.game();
+        const auto moves = QString::fromLatin1(exercise.solution).split(QChar(u' '));
+        ASSERT_TRUE(moves.size() == 1 || moves.size() == 3);
+        if (moves.size() == 1)
+            ++shortMates;
+        else {
+            EXPECT_FALSE(canMateInOne(replay.position()));
+            EXPECT_EQ(countWinningStarts(replay.position()), 1);
+        }
+        for (const auto& san : moves) {
+            if (replay.currentPly() == 1)
+                EXPECT_EQ(replay.legalMoves().size(), 1U);
+            ASSERT_TRUE(replay.playSan(san.toStdString()));
+            EXPECT_EQ(replay.lastMove()->san, san.toStdString());
+        }
+        EXPECT_EQ(replay.terminalReason(), chess::TerminalReason::Checkmate);
+    }
+    EXPECT_EQ(positions.size(), 30);
+    EXPECT_EQ(shortMates, 15);
+}
+
+TEST(Training, RecordsResultsIncludingOldSavesButSkipsStudiesAndUnfinishedGames)
+{
+    QTemporaryDir temp;
+    GameArchive archive(temp.filePath(QStringLiteral("games.json")));
+    SavedGame state;
+    state.options.seconds = 60;
+    state.remaining = {0, 60000};
+    state.options.computer = chess::Color::Black;
+    GameController game;
+    game.restore(state);
+    ASSERT_TRUE(archive.save(game.snapshot()));
+    auto legacy = archive.entries().first();
+    legacy.remove(QStringLiteral("outcome"));
+
+    game.newGame();
+    ASSERT_TRUE(archive.save(game.snapshot()));
+    state = SavedGame{};
+    ASSERT_TRUE(state.game.playSan("f3"));
+    ASSERT_TRUE(state.game.playSan("e5"));
+    ASSERT_TRUE(state.game.playSan("g4"));
+    ASSERT_TRUE(state.game.playSan("Qh4#"));
+    game.restore(state);
+    ASSERT_TRUE(archive.save(game.snapshot()));
+    state.id = QUuid::createUuid();
+    state.options.computer = chess::Color::White;
+    game.restore(state);
+    ASSERT_TRUE(archive.save(game.snapshot()));
+    state.id = QUuid::createUuid();
+    state.study = true;
+    game.restore(state);
+    ASSERT_TRUE(archive.save(game.snapshot()));
+    state = SavedGame{};
+    state.options.computer = chess::Color::Black;
+    for (const auto* move : {"Nf3", "Nf6", "Ng1", "Ng8", "Nf3", "Nf6", "Ng1", "Ng8"})
+        ASSERT_TRUE(state.game.playSan(move));
+    game.restore(state);
+    ASSERT_TRUE(archive.save(game.snapshot()));
+    auto records = archive.entries();
+    records.last() = legacy;
+    const auto record = statistics(records);
+    EXPECT_EQ(record.wins, 1);
+    EXPECT_EQ(record.losses, 1);
+    EXPECT_EQ(record.draws, 1);
+    EXPECT_EQ(record.localGames, 1);
+}
+
+TEST(Training, BoardRetriesThenPlaysTheForcedReplyAndRecordsMate)
+{
+    const auto key = QStringLiteral("training/solved");
+    bool finished = false;
+    QTimer::singleShot(0, [&] {
+        auto* dialog = QApplication::activeModalWidget();
+        ASSERT_NE(dialog, nullptr);
+        QTimer::singleShot(0, dialog, &QWidget::close);
+        auto* choice = dialog->findChild<QComboBox*>();
+        auto* view = dialog->findChild<BoardView*>();
+        ASSERT_NE(choice, nullptr);
+        ASSERT_NE(view, nullptr);
+        choice->setCurrentIndex(22);
+        const auto play = [&](Square square) {
+            QTest::mouseClick(view->viewport(), Qt::LeftButton, Qt::NoModifier,
+                view->mapFromScene(geometry::squareCentre(square, true)));
+        };
+        play(Square::A7);
+        play(Square::A6);
+        play(Square::D8);
+        play(Square::H4);
+        play(Square::H4);
+        play(Square::G3);
+        EXPECT_EQ(
+            QSettings().value(key).toStringList(), QStringList{QString::fromLatin1(exercises().at(22).fen)});
+        for (const auto* label : dialog->findChildren<QLabel*>())
+            if (label->text().startsWith(QStringLiteral("Checkmate!")))
+                finished = true;
+    });
+    showTraining(nullptr, Theme::dark());
+    EXPECT_TRUE(finished);
+}
+} // namespace
+} // namespace cines

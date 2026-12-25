@@ -10,6 +10,7 @@
 #include "PromotionDialog.hpp"
 #include "ReviewPanel.hpp"
 #include "Study.hpp"
+#include "Training.hpp"
 
 #include <QActionGroup>
 #include <QApplication>
@@ -127,6 +128,14 @@ QWidget* MainWindow::buildSidePanel()
     auto* layout = new QVBoxLayout;
     outer->addLayout(layout, 1);
     outer->addWidget(new ReviewPanel(*controller_, panel));
+    auto* training = new QHBoxLayout;
+    for (auto* action : {puzzlesAction_, statisticsAction_}) {
+        auto* button = new QPushButton(action->text(), panel);
+        connect(button, &QPushButton::clicked, action, &QAction::trigger);
+        connect(action, &QAction::enabledChanged, button, &QPushButton::setEnabled);
+        training->addWidget(button);
+    }
+    outer->addLayout(training);
 
     blackTray_ = new CapturedTray(*controller_, scene_->renderer(), chess::Color::Black, panel);
     whiteTray_ = new CapturedTray(*controller_, scene_->renderer(), chess::Color::White, panel);
@@ -310,6 +319,13 @@ void MainWindow::buildMenus()
     copyPgn->setShortcut(QKeySequence(Qt::CTRL | Qt::SHIFT | Qt::Key_C));
     connect(copyPgn, &QAction::triggered, this, &MainWindow::copyPgnToClipboard);
 
+    auto* training = menuBar()->addMenu(tr("&Training"));
+    puzzlesAction_
+        = training->addAction(tr("Puzzles"), this, [this] { showTraining(this, scene_->theme()); });
+    statisticsAction_
+        = training->addAction(tr("Statistics"), this, [this] { showStatistics(this, archive_); });
+    training->addSeparator();
+    training->addAction(tr("Clear board marks"), QKeySequence(Qt::Key_Escape), view_, &BoardView::clearMarks);
     QMenu* viewMenu = menuBar()->addMenu(tr("&View"));
 
     flipAction_ = viewMenu->addAction(tr("&Flip Board"));
@@ -443,6 +459,10 @@ void MainWindow::onPositionChanged()
     whiteTray_->refresh();
     blackTray_->refresh();
 
+    const bool available
+        = !controller_->liveTimed() && (!controller_->computerTurn() || controller_->canRedo());
+    puzzlesAction_->setEnabled(available);
+    statisticsAction_->setEnabled(available);
     undoAction_->setEnabled(controller_->canUndo());
     redoAction_->setEnabled(controller_->canRedo());
 }
