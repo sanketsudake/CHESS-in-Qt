@@ -17,7 +17,7 @@ namespace {
 
 constexpr int kIconSize = 20;
 constexpr int kIconOverlap = 6;
-constexpr int kTrayHeight = 52;
+constexpr int kTrayHeight = 58;
 constexpr int kLeadGap = 8;
 
 // The values everybody uses. The king has none: it is never captured, so its
@@ -123,10 +123,16 @@ void CapturedTray::paintEvent(QPaintEvent* /*event*/)
         ? tr("%1 · %2").arg(match.stockfish.isEmpty() ? tr("CPU") : tr("Stockfish"), levelName(match.level))
         : (side_ == chess::Color::White ? tr("White") : tr("Black"));
     painter.drawText(QRect(0, 0, width(), height() - kIconSize), Qt::AlignLeft | Qt::AlignVCenter, player);
-    if (active) {
-        painter.setPen(palette().color(QPalette::Link));
-        painter.drawText(
-            QRect(0, 0, width(), height() - kIconSize), Qt::AlignRight | Qt::AlignVCenter, tr("To move"));
+    const bool timed = match.seconds > 0;
+    if (active || timed) {
+        if (active)
+            painter.setPen(palette().color(QPalette::Link));
+        if (timed) {
+            label.setPointSizeF(label.pointSizeF() + 2);
+            painter.setFont(label);
+        }
+        painter.drawText(QRect(0, 0, width(), height() - kIconSize), Qt::AlignRight | Qt::AlignVCenter,
+            timed ? controller_.timeLeft(side_) : tr("To move"));
     }
 
     const int top = height() - kIconSize;

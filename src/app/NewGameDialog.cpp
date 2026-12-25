@@ -11,6 +11,8 @@
 #include <QRandomGenerator>
 #include <QSettings>
 
+#include <array>
+
 namespace cines {
 QString levelName(Level level)
 {
@@ -81,6 +83,17 @@ std::optional<MatchOptions> chooseMatch(QWidget* parent, const MatchOptions& cur
         form->parentWidget()->adjustSize();
     };
     QObject::connect(mode, &QComboBox::currentIndexChanged, &dialog, toggle);
+    auto* clock = new QComboBox;
+    constexpr std::array<int, 5> minutes{0, 1, 3, 5, 10};
+    constexpr std::array<int, 5> increments{0, 0, 2, 0, 5};
+    clock->addItems(
+        {QObject::tr("Untimed"), QObject::tr("Bullet · 1 min"), QObject::tr("Blitz · 3 min + 2 s"),
+            QObject::tr("Blitz · 5 min"), QObject::tr("Rapid · 10 min + 5 s")});
+    for (std::size_t i = 0; i < minutes.size(); ++i) {
+        if (minutes[i] * 60 == current.seconds)
+            clock->setCurrentIndex(static_cast<int>(i));
+    }
+    form->addRow(QObject::tr("Time control"), clock);
     auto* buttons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel);
     buttons->button(QDialogButtonBox::Ok)->setText(QObject::tr("Start game"));
     form->addRow(buttons);
@@ -90,6 +103,9 @@ std::optional<MatchOptions> chooseMatch(QWidget* parent, const MatchOptions& cur
     if (dialog.exec() != QDialog::Accepted)
         return std::nullopt;
     MatchOptions options;
+    const auto preset = static_cast<std::size_t>(clock->currentIndex());
+    options.seconds = 60 * minutes[preset];
+    options.increment = increments[preset];
     if (mode->currentIndex() == 1) {
         const int choice
             = color->currentIndex() == 2 ? QRandomGenerator::global()->bounded(2) : color->currentIndex();

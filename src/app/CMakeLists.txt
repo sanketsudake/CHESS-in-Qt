@@ -16,6 +16,10 @@ endforeach()
 # renders from SVG at whatever scale the window happens to be, rather than from
 # pixmaps that would blur when resized.
 qt_add_library(cines_app STATIC
+  MatchClock.cpp
+  MatchClock.hpp
+  GameArchive.cpp
+  GameArchive.hpp
   Engine.cpp
   Engine.hpp
   NewGameDialog.cpp

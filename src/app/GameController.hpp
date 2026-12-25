@@ -1,10 +1,11 @@
 #pragma once
 
 #include "ChessMetaTypes.hpp"
-#include "Engine.hpp"
+#include "GameArchive.hpp"
 #include "chess/Game.hpp"
 #include "chess/Rules.hpp"
 #include "chess/Types.hpp"
+#include <QTimer>
 
 #include <QList>
 #include <QObject>
@@ -50,8 +51,8 @@ public:
     [[nodiscard]] const chess::PlayedMove* lastMove() const { return game_.lastMove(); }
 
     [[nodiscard]] bool isGameOver() const { return terminalReason_ != chess::TerminalReason::None; }
-    [[nodiscard]] bool canUndo() const { return game_.canUndo(); }
-    [[nodiscard]] bool canRedo() const { return game_.canRedo(); }
+    [[nodiscard]] bool canUndo() const { return !liveTimed() && game_.canUndo(); }
+    [[nodiscard]] bool canRedo() const { return !liveTimed() && game_.canRedo(); }
 
     // True when that side's king is currently attacked, which the board draws
     // differently.
@@ -70,15 +71,17 @@ public:
     // the tag pairs.
     [[nodiscard]] QString pgn() const;
 
-public slots:
-    void newGame();
-    void startMatch(const MatchOptions& options);
-
-public:
+    [[nodiscard]] SavedGame snapshot() const;
+    void restore(const SavedGame& saved);
+    [[nodiscard]] bool liveTimed() const { return options_.seconds > 0 && !isGameOver(); }
+    [[nodiscard]] QString timeLeft(chess::Color side) const { return clock_.display(side); }
+    [[nodiscard]] chess::Outcome outcome() const { return chess::outcomeFor(terminalReason_, sideToMove()); }
     [[nodiscard]] const MatchOptions& options() const { return options_; }
     [[nodiscard]] bool computerTurn() const { return !isGameOver() && options_.computer == sideToMove(); }
 
 public slots:
+    void newGame();
+    void startMatch(const MatchOptions& options);
 
     // Sets up a position directly, for "paste FEN". Does nothing and returns
     // false when the text is not a position, or describes a board that could
@@ -116,6 +119,7 @@ signals:
     // The board should redraw from scratch: a move, an undo, a new game.
     void positionChanged();
     void engineUnavailable();
+    void clockChanged();
 
     void moveMade(const chess::Move& move, const QString& san);
 
@@ -136,7 +140,12 @@ signals:
     void illegalMoveAttempted(chess::Square from, chess::Square to);
 
 private:
-    void refreshAfterPositionChange();
+    bool timeExpired();
+    void refreshAfterPositionChange(bool notify = true);
+    void beginReview();
+    MatchClock clock_;
+    QTimer tick_;
+    QUuid gameId_ = QUuid::createUuid();
     void setSelection(chess::Square square);
 
     void announceMove();

@@ -19,6 +19,19 @@ If the engine fails, the built-in opponent finishes the game.
 Undo takes back your last turn and the computer reply together.
 At the end, choose **Rematch**, **Review game** or **New game**.
 
+## Clocks and recent games
+
+Choose untimed play or a 1+0, 3+2, 5+0 or 10+5 clock.
+The first number is minutes per player.
+The second is seconds added after each move.
+The clock starts when the game opens.
+Timed games allow review once the game ends.
+Enable **View → Move sound** for a system sound after moves.
+
+CINES saves the last 50 games on this device after each move and when the window closes.
+Use **Recent games** to resume a match with its remaining time or review a result.
+The clock stops while the application is closed.
+
 ## What it does
 
 Chess, by the actual rules.

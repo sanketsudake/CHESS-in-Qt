@@ -2,6 +2,7 @@
 
 #include "chess/Game.hpp"
 
+#include <optional>
 #include <string>
 
 // Portable Game Notation: the text form of a whole game, which is what
@@ -12,8 +13,7 @@
 namespace chess::pgn {
 
 // The seven tags the PGN standard requires, in the order it requires them.
-// The Result tag is not here because it is derived from the game rather than
-// chosen.
+// A clock result can override the outcome inferred from the board.
 struct Tags {
     std::string event = "Casual game";
     std::string site = "CINES";
@@ -21,6 +21,7 @@ struct Tags {
     std::string round = "-";
     std::string white = "White";
     std::string black = "Black";
+    std::optional<Outcome> adjudication = std::nullopt;
 };
 
 // The result token: "1-0", "0-1", "1/2-1/2", or "*" for a game still going.

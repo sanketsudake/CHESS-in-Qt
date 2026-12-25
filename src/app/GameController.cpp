@@ -23,8 +23,13 @@ GameController::GameController(QObject* parent)
     : QObject(parent)
     , terminalReason_(game_.terminalReason())
 {
+    tick_.setInterval(100);
+    connect(&tick_, &QTimer::timeout, this, [this] {
+        if (!timeExpired())
+            emit clockChanged();
+    });
     connect(&engine_, &Engine::ready, this, [this](const Suggestion& answer) {
-        if (!computerTurn() || canRedo() || !game_.play(answer.move)) {
+        if (!computerTurn() || canRedo() || timeExpired() || !game_.play(answer.move)) {
             return;
         }
         if (answer.usedFallback) {
@@ -42,7 +47,10 @@ void GameController::newGame()
 
 void GameController::startMatch(const MatchOptions& options)
 {
+    gameId_ = QUuid::createUuid();
     options_ = options;
+    const qint64 initial = static_cast<qint64>(options_.seconds) * 1000;
+    clock_.reset({initial, initial}, options_.increment);
     game_.reset();
     pendingPromotion_.reset();
     refreshAfterPositionChange();
@@ -71,6 +79,8 @@ bool GameController::setPositionFromFen(const QString& text)
     }
 
     lastPositionError_.clear();
+    gameId_ = QUuid::createUuid();
+    clock_.reset({}, 0);
     options_ = {};
     game_.reset(position);
     pendingPromotion_.reset();
@@ -136,7 +146,7 @@ void GameController::setSelection(chess::Square square)
 
 bool GameController::moveTo(chess::Square square)
 {
-    if (!chess::isValid(selected_) || !chess::isValid(square)) {
+    if (!chess::isValid(selected_) || !chess::isValid(square) || timeExpired()) {
         return false;
     }
 
@@ -163,7 +173,7 @@ bool GameController::moveTo(chess::Square square)
 
 void GameController::finishPromotion(chess::PieceType piece)
 {
-    if (!pendingPromotion_) {
+    if (!pendingPromotion_ || timeExpired()) {
         return;
     }
 
@@ -188,13 +198,57 @@ void GameController::finishPromotion(chess::PieceType piece)
 
 void GameController::announceMove()
 {
+    clock_.completeTurn();
     const chess::PlayedMove& played = game_.history().back();
     emit moveMade(played.move, QString::fromStdString(played.san));
     refreshAfterPositionChange();
 }
 
+SavedGame GameController::snapshot() const
+{
+    SavedGame saved;
+    saved.id = gameId_;
+    saved.options = options_;
+    saved.game = game_;
+    saved.remaining = clock_.snapshot();
+    if (isGameOver())
+        saved.result = statusText();
+    return saved;
+}
+
+void GameController::restore(const SavedGame& saved)
+{
+    game_ = saved.game;
+    gameId_ = saved.id;
+    options_ = saved.options;
+    clock_.reset(saved.remaining, options_.increment);
+    pendingPromotion_.reset();
+    refreshAfterPositionChange(false);
+}
+
+bool GameController::timeExpired()
+{
+    if (!liveTimed() || clock_.left(sideToMove()) > 0)
+        return false;
+    refreshAfterPositionChange();
+    return true;
+}
+
+void GameController::beginReview()
+{
+    if (isGameOver()) {
+        // Trying alternatives after a result must preserve the completed game.
+        options_ = {};
+        clock_.reset({}, 0);
+        gameId_ = QUuid::createUuid();
+    }
+}
+
 void GameController::undo()
 {
+    if (!canUndo())
+        return;
+    beginReview();
     // Read the move before undoing: afterwards lastMove names the move before
     // it, not the one being taken back.
     const chess::PlayedMove* undone = game_.lastMove();
@@ -217,7 +271,7 @@ void GameController::undo()
 
 void GameController::redo()
 {
-    if (!game_.redo()) {
+    if (!canRedo() || !game_.redo()) {
         return;
     }
 
@@ -233,6 +287,9 @@ void GameController::redo()
 
 void GameController::goToPly(std::size_t ply)
 {
+    if (liveTimed() || ply == currentPly() || ply > history().size())
+        return;
+    beginReview();
     if (!game_.goToPly(ply)) {
         return;
     }
@@ -240,10 +297,21 @@ void GameController::goToPly(std::size_t ply)
     refreshAfterPositionChange();
 }
 
-void GameController::refreshAfterPositionChange()
+void GameController::refreshAfterPositionChange(bool notify)
 {
     engine_.cancel();
     terminalReason_ = game_.terminalReason();
+    if (liveTimed() && clock_.left(sideToMove()) == 0) {
+        terminalReason_ = chess::TerminalReason::TimeForfeit;
+        pendingPromotion_.reset();
+    }
+    if (liveTimed()) {
+        clock_.start(sideToMove());
+        tick_.start();
+    } else {
+        clock_.stop();
+        tick_.stop();
+    }
 
     // Any change of position invalidates the selection, because the piece that
     // was picked up has either moved or is no longer the side to move's.
@@ -256,7 +324,7 @@ void GameController::refreshAfterPositionChange()
     }
     emit positionChanged();
 
-    if (terminalReason_ != chess::TerminalReason::None) {
+    if (notify && isGameOver()) {
         emit gameOver(chess::outcomeFor(terminalReason_, sideToMove()), terminalReason_);
     }
 }
@@ -269,6 +337,8 @@ bool GameController::isInCheck(chess::Color color) const
 QString GameController::statusText() const
 {
     switch (terminalReason_) {
+    case chess::TerminalReason::TimeForfeit:
+        return tr("Time is up — %1 wins").arg(describeColor(chess::opposite(sideToMove())));
     case chess::TerminalReason::Checkmate:
         return tr("Checkmate — %1 wins").arg(describeColor(chess::opposite(sideToMove())));
     case chess::TerminalReason::Stalemate:
@@ -307,6 +377,12 @@ QString GameController::fen() const
 QString GameController::pgn() const
 {
     chess::pgn::Tags tags;
+    if (terminalReason_ == chess::TerminalReason::TimeForfeit)
+        tags.adjudication = outcome();
+    if (options_.computer) {
+        auto& name = *options_.computer == chess::Color::White ? tags.white : tags.black;
+        name = options_.stockfish.isEmpty() ? "CINES" : "Stockfish";
+    }
     // The date the game was copied, in PGN's own form. Anything more would
     // mean recording when the game started, which nothing else needs.
     tags.date = QDate::currentDate().toString(QStringLiteral("yyyy.MM.dd")).toStdString();
