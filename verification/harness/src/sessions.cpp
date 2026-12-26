@@ -130,8 +130,9 @@ void session(const QString& scenario, MainWindow& window, GameController& game, 
     game.startMatch(options);
     Recorder trace(game, archive);
     const bool history = scenario == QStringLiteral("history");
+    const bool editing = scenario == QStringLiteral("edit");
     const bool switching = scenario == QStringLiteral("clock") || scenario == QStringLiteral("control");
-    if (scenario == QStringLiteral("review") || switching) {
+    if (scenario == QStringLiteral("review") || editing || switching) {
         game.selectSquare(chess::Square::E2);
         if (!game.moveTo(chess::Square::E4))
             qFatal("e4 rejected");
@@ -185,16 +186,23 @@ void session(const QString& scenario, MainWindow& window, GameController& game, 
         }
     });
     poll.start(25);
-    if (history || switching) {
+    if (history || switching || scenario == QStringLiteral("same")) {
         trigger(window, QStringLiteral("Recent games…"));
         trace.record("Accept");
     } else {
         while (!expired)
             QTest::qWait(25);
         poll.stop();
-        if (scenario == QStringLiteral("review")) {
+        if (scenario == QStringLiteral("review") || editing) {
             trigger(window, QStringLiteral("Previous position"));
             trace.record("Review");
+            if (editing) {
+                game.selectSquare(chess::Square::D2);
+                if (!game.moveTo(chess::Square::D4))
+                    qFatal("d4 rejected");
+                trace.record("Edit");
+                return;
+            }
             trigger(window, QStringLiteral("Next position"));
             trace.record("Forward");
         }
@@ -231,7 +239,8 @@ int main(int argc, char** argv)
         return 2;
     const auto name = QString::fromLocal8Bit(argv[1]);
     if (QStringList{QStringLiteral("history"), QStringLiteral("clock"), QStringLiteral("control"),
-            QStringLiteral("review"), QStringLiteral("import")}
+            QStringLiteral("review"), QStringLiteral("import"), QStringLiteral("edit"),
+            QStringLiteral("same")}
             .contains(name)) {
         session(name, window, *game, archive);
         return 0;

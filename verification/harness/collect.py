@@ -14,6 +14,8 @@ SCENARIOS = {
     "control": "Start Play Spend New Open Accept",
     "review": "Start Play Timeout Review Forward",
     "import": "Start Timeout",
+    "same": "Start Open Accept",
+    "edit": "Start Play Timeout Review Edit",
 }
 
 

@@ -86,7 +86,8 @@ void captures()
     for (const auto* san : {"e4", "d5", "Nf3", "dxe4"})
         move(game, san);
     const auto pawn = icon();
-    std::printf("controlHasPawn=%d quietPromotionHasPawn=%d\n", empty != pawn, promoted == pawn);
+    std::printf("controlHasPawn=%d quietPromotionHasPawn=%d unchanged=%d\n", empty != pawn, promoted == pawn,
+        promoted == empty);
 }
 
 void flip(MainWindow& window, GameController& game)
