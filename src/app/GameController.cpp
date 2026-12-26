@@ -229,8 +229,13 @@ SavedGame GameController::snapshot() const
     saved.study = study_;
     saved.headers = headers_;
     saved.remaining = clock_.snapshot();
-    if (isGameOver())
+    if (isGameOver()) {
         saved.result = statusText();
+    } else if (liveTimed() && saved.remaining[static_cast<std::size_t>(sideToMove())] == 0) {
+        // A save can run between the deadline and the next timer callback.
+        // Derive the label from the exact times that will go to disk.
+        saved.result = timeoutText(saved.outcome());
+    }
     return saved;
 }
 
@@ -362,13 +367,22 @@ bool GameController::isInCheck(chess::Color color) const
     return chess::isInCheck(position(), color);
 }
 
+QString GameController::timeoutText(chess::Outcome outcome)
+{
+    if (outcome == chess::Outcome::Ongoing)
+        return {};
+    if (outcome == chess::Outcome::Draw)
+        return tr("Time is up — draw by insufficient mating material");
+    const auto winner = outcome == chess::Outcome::WhiteWins ? chess::Color::White : chess::Color::Black;
+    return tr("Time is up — %1 wins").arg(describeColor(winner));
+}
+
 QString GameController::statusText() const
 {
     switch (terminalReason_) {
     case chess::TerminalReason::TimeoutDraw:
-        return tr("Time is up — draw by insufficient mating material");
     case chess::TerminalReason::TimeForfeit:
-        return tr("Time is up — %1 wins").arg(describeColor(chess::opposite(sideToMove())));
+        return timeoutText(outcome());
     case chess::TerminalReason::Checkmate:
         return tr("Checkmate — %1 wins").arg(describeColor(chess::opposite(sideToMove())));
     case chess::TerminalReason::Stalemate:

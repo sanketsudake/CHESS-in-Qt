@@ -7,6 +7,7 @@
 #include <QSettings>
 #include <QSignalSpy>
 #include <QTemporaryDir>
+#include <QTest>
 
 #include <gtest/gtest.h>
 
@@ -55,6 +56,30 @@ TEST(GameClock, FlagFallStopsPlayAndSetsPgnResult)
     EXPECT_FALSE(game.moveTo(Square::E4));
     game.newGame();
     EXPECT_FALSE(game.isGameOver());
+}
+
+TEST(GameClock, SnapshotAtExpiryUsesTheClockBeforeTheNextTick)
+{
+    for (const bool bareKing : {false, true}) {
+        GameController game;
+        if (bareKing) {
+            ASSERT_TRUE(game.setPositionFromFen(QStringLiteral("4k3/8/8/8/8/8/8/R3K3 w - - 0 1")));
+        }
+        auto state = game.snapshot();
+        state.options.seconds = 60;
+        state.remaining = {30, 60000};
+        game.restore(state);
+        // Wait past the deadline without dispatching the timer callback.
+        QTest::qSleep(45);
+        ASSERT_FALSE(game.isGameOver());
+        const auto atDeadline = game.snapshot();
+        ASSERT_EQ(atDeadline.remaining[0], 0);
+        EXPECT_EQ(atDeadline.outcome(), bareKing ? chess::Outcome::Draw : chess::Outcome::BlackWins);
+        GameController resumed;
+        resumed.restore(atDeadline);
+        EXPECT_TRUE(resumed.isGameOver());
+        EXPECT_EQ(atDeadline.result, resumed.statusText());
+    }
 }
 
 TEST(GameClock, BareKingCannotWinOnTime)

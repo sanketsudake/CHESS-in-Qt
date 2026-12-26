@@ -239,8 +239,11 @@ void MainWindow::openHistory()
         const auto date = QDateTime::fromString(entry.value(QStringLiteral("saved")).toString(), Qt::ISODate)
                               .toLocalTime();
         auto result = entry.value(QStringLiteral("result")).toString();
-        if (GameArchive::clockExpired(entry) && GameArchive::recordedOutcome(entry) == chess::Outcome::Draw)
-            result = tr("Time is up — draw by insufficient mating material");
+        if (GameArchive::clockExpired(entry)) {
+            const auto outcome = GameArchive::recordedOutcome(entry);
+            if (result.isEmpty() || outcome == chess::Outcome::Draw)
+                result = GameController::timeoutText(outcome);
+        }
         labels << tr("%1.  %2   ·   %3   ·   %4")
                       .arg(labels.size() + 1)
                       .arg(date.toString(QStringLiteral("d MMM  HH:mm")),
