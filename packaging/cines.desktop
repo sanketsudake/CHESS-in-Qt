@@ -2,9 +2,9 @@
 Type=Application
 Name=CINES
 GenericName=Chess
-Comment=Two player chess
+Comment=Play offline against a friend or the computer, solve puzzles and review games
 Exec=cines
 Icon=cines
 Terminal=false
 Categories=Game;BoardGame;
-Keywords=chess;board;game;
+Keywords=chess;board;game;puzzles;PGN;Stockfish;

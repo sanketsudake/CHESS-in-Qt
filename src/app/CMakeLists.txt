@@ -102,7 +102,7 @@ if(APPLE)
     MACOSX_BUNDLE_BUNDLE_VERSION "${PROJECT_VERSION}"
     MACOSX_BUNDLE_SHORT_VERSION_STRING "${PROJECT_VERSION}"
     MACOSX_BUNDLE_ICON_FILE "cines.icns"
-    MACOSX_BUNDLE_COPYRIGHT "GPL-3.0-or-later"
+    MACOSX_BUNDLE_COPYRIGHT "Copyright 2026 Sanket Sudake. Apache-2.0."
   )
 
   # No if(EXISTS) guard: the icon is committed, and a rename should fail the

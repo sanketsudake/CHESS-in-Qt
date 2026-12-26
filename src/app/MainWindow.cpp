@@ -404,7 +404,7 @@ void MainWindow::showAbout()
 {
     QMessageBox::about(this, tr("About CINES"),
         tr("<h3>CINES %1</h3>"
-           "<p>Two player chess.</p>"
+           "<p>Play offline against a friend or the computer, solve puzzles and review games.</p>"
            "<p>Free software under the Apache License, Version 2.0.</p>"
            "<p>Begun in 2012 by Sagar Rakshe, Nisarg Patel, Sanket Sudake and "
            "Nikhil Pachpande; rewritten in 2026.</p>")

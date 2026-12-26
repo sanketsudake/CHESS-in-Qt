@@ -139,6 +139,14 @@ jobs:
       - name: Test
         run: ctest --preset ci
 
+      - name: Check macOS deployment target and licence
+        if: runner.os == 'macOS'
+        run: bash packaging/check-macos.sh build/ci/src/app/CINES.app "$(uname -m)"
+
+      - name: Test the extracted Windows package
+        if: runner.os == 'Windows'
+        run: ./packaging/windows.ps1 -BuildDir build/ci -Name CINES-test
+
       - name: Check session regressions offscreen
         if: matrix.verification == 'ON'
         env:

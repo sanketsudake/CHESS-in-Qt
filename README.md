@@ -109,10 +109,11 @@ Linux, Windows and macOS builds are attached to
 [each release](https://github.com/sanketsudake/CINES/releases) —
 an AppImage, a portable zip, and a disk image.
 
-The macOS build is not signed with an Apple Developer ID.
-Homebrew handles that for you;
-if you download the disk image directly,
-open the application the first time with right-click → Open.
+On Windows, extract the entire ZIP and run `cines.exe` from that folder.
+The ZIP includes the Visual C++ runtime.
+
+The universal macOS build requires macOS 12 or later and has no Apple Developer ID signature.
+See [Apple's guidance for downloaded apps](https://support.apple.com/en-us/102445).
 
 ## Building
 
