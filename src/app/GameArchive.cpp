@@ -91,6 +91,24 @@ bool GameArchive::save(const SavedGame& record)
     return file.open(QIODevice::WriteOnly) && file.write(bytes) == bytes.size() && file.commit();
 }
 
+bool GameArchive::clockExpired(const QJsonObject& entry)
+{
+    return entry.value(QStringLiteral("seconds")).toInt() > 0
+        && (entry.value(QStringLiteral("white")).toInteger(-1) == 0
+            || entry.value(QStringLiteral("black")).toInteger(-1) == 0);
+}
+
+chess::Outcome GameArchive::recordedOutcome(const QJsonObject& entry)
+{
+    // Before v1.5 the archive had only a translated result. v1.5.0
+    // stored a win on every flag fall, even for a bare king.
+    const auto outcome = entry.value(QStringLiteral("outcome")).toInt(-1);
+    if (outcome >= 0 && outcome <= static_cast<int>(chess::Outcome::Draw) && !clockExpired(entry))
+        return static_cast<chess::Outcome>(outcome);
+    const auto saved = decode(entry);
+    return saved ? saved->outcome() : chess::Outcome::Ongoing;
+}
+
 std::optional<SavedGame> GameArchive::decode(const QJsonObject& entry)
 {
     SavedGame result;

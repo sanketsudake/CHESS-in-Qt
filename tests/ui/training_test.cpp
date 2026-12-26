@@ -159,6 +159,7 @@ TEST(Training, ExcludesPastedResultsAndCorrectsOldTimeoutWins)
     ASSERT_TRUE(archive.save(game.snapshot()));
     auto old = archive.entries().first();
     old.insert(QStringLiteral("outcome"), static_cast<int>(chess::Outcome::BlackWins));
+    EXPECT_EQ(GameArchive::recordedOutcome(old), chess::Outcome::Draw);
     EXPECT_EQ(statistics({old}).draws, 1);
 
     state = SavedGame{};

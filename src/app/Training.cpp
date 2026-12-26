@@ -78,25 +78,12 @@ Record statistics(const QList<QJsonObject>& games)
             ++record.localGames;
             continue;
         }
-        // Games saved before v1.5 contain only a translated status message.
-        // Recover their result from moves and clocks instead of parsing display text.
-        int outcome = entry.value(QStringLiteral("outcome")).toInt(-1);
-        // Older versions awarded every flag fall to the other player.
-        const bool flagged = timed
-            && (entry.value(QStringLiteral("white")).toInteger(-1) == 0
-                || entry.value(QStringLiteral("black")).toInteger(-1) == 0);
-        if (outcome < 0 || flagged) {
-            const auto saved = GameArchive::decode(entry);
-            if (!saved)
-                continue;
-            outcome = static_cast<int>(saved->outcome());
-        }
-        if (outcome == static_cast<int>(chess::Outcome::Draw))
+        const auto outcome = GameArchive::recordedOutcome(entry);
+        if (outcome == chess::Outcome::Draw)
             ++record.draws;
-        else if (outcome == static_cast<int>(chess::Outcome::WhiteWins)
-            || outcome == static_cast<int>(chess::Outcome::BlackWins)) {
-            const bool computerWon = (side == static_cast<int>(chess::Color::White))
-                == (outcome == static_cast<int>(chess::Outcome::WhiteWins));
+        else if (outcome == chess::Outcome::WhiteWins || outcome == chess::Outcome::BlackWins) {
+            const bool computerWon
+                = (side == static_cast<int>(chess::Color::White)) == (outcome == chess::Outcome::WhiteWins);
             if (computerWon)
                 ++record.losses;
             else
