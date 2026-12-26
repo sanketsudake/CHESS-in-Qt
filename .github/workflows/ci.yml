@@ -85,7 +85,9 @@ jobs:
           # The CMake floor stays at 6.8: that is a source-compatibility
           # statement, and Linux and Windows still build against it.
           - name: macOS
-            os: macos-latest
+            # The ARM pool repeatedly exhausted its capacity before checkout.
+            # Build both architectures here and run the tests on Intel.
+            os: macos-26-intel
             qt: '6.9.3'
           # One leg on a newer Qt catches deprecations before they become an
           # upgrade cliff. Pinned rather than floating, so a new Qt release
@@ -127,7 +129,12 @@ jobs:
             libxcb-icccm4 libxcb-image0 libxcb-keysyms1 \
             libxcb-randr0 libxcb-render-util0 libxcb-shape0 libxcb-xinerama0
 
+      - name: Configure universal Mac build
+        if: runner.os == 'macOS'
+        run: cmake --preset ci -DCMAKE_OSX_ARCHITECTURES="arm64;x86_64"
+
       - name: Configure
+        if: runner.os != 'macOS'
         run: cmake --preset ci -DCINES_BUILD_VERIFICATION=${{ matrix.verification || 'OFF' }}
 
       # The ci preset sets CINES_WERROR, so any new warning fails here.
@@ -141,7 +148,7 @@ jobs:
 
       - name: Check macOS deployment target and licence
         if: runner.os == 'macOS'
-        run: bash packaging/check-macos.sh build/ci/src/app/CINES.app "$(uname -m)"
+        run: bash packaging/check-macos.sh build/ci/src/app/CINES.app arm64 x86_64
 
       - name: Test the extracted Windows package
         if: runner.os == 'Windows'
