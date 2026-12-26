@@ -15,6 +15,7 @@ The built-in opponent works without downloads.
 For stronger play, install [Stockfish](https://stockfishchess.org/download/) separately.
 CINES looks for it on your system, or you can select a trusted executable in the dialog.
 Resumed Stockfish games use the executable you selected on this device if it is still available.
+If the selection has been reset, CINES tells you when it uses the system installation.
 If the engine fails, the built-in opponent finishes the game.
 
 Undo takes back your last turn and the computer reply together.
@@ -32,6 +33,7 @@ Enable **View → Move sound** for a system sound after moves.
 CINES saves the last 50 games on this device after each move and when the window closes.
 Use **Recent games** to resume a match with its remaining time or review a result.
 The clock stops while the application is closed.
+If a save fails, the current game stays open so you can copy the moves or retry.
 
 ## Study a game
 
@@ -40,7 +42,9 @@ CINES reads the main line and skips comments, annotations and variations.
 It does not preserve those extras on export.
 Use Left and Right to replay the game, or select a move in the list.
 Playing a different move replaces the rest of the line.
+Replaying the recorded move on the board works like stepping forward.
 Review keeps the recorded result until you change the moves.
+You can review moves saved by older versions after a draw by insufficient material.
 You can also reopen a game that ended on time before the first move.
 Use **Save PGN** to write the game to a new file.
 

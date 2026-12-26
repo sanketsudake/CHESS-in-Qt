@@ -52,6 +52,28 @@ chess::Outcome SavedGame::outcome() const
     return chess::outcomeFor(reason, player);
 }
 
+bool SavedGame::canReplayMove() const
+{
+    const auto reason = game.terminalReason();
+    if (reason == chess::TerminalReason::None)
+        return true;
+    if (reason != chess::TerminalReason::InsufficientMaterial || game.position().halfmoveClock >= 100)
+        return false;
+
+    // Older releases could play on with multiple bishops of one side on
+    // the same colour, or before a forced capture exhausted the material.
+    // Keep those moves available for review. Each must still pass the
+    // normal SAN or UCI legality check.
+    const auto& position = game.position();
+    if (!chess::hasInsufficientMaterial(position))
+        return true;
+    for (const auto side : {chess::Color::White, chess::Color::Black}) {
+        if (chess::countMaterial(position.board, side).of(chess::PieceType::Bishop) > 1)
+            return true;
+    }
+    return false;
+}
+
 GameArchive::GameArchive(QString path)
     : path_(std::move(path))
 {
@@ -125,7 +147,7 @@ std::optional<SavedGame> GameArchive::decode(const QJsonObject& entry)
     if (moves.size() > kMaxPlies)
         return {};
     for (const auto& move : moves) {
-        if (result.game.isOver() || !result.game.playUci(move.toString().toStdString()))
+        if (!result.canReplayMove() || !result.game.playUci(move.toString().toStdString()))
             return {};
     }
     const int ply = entry.value(QStringLiteral("ply")).toInt(-1);

@@ -66,19 +66,22 @@ Record statistics(const QList<QJsonObject>& games)
     Record record;
     for (const auto& entry : games) {
         if (entry.value(QStringLiteral("study")).toBool()
-            || entry.value(QStringLiteral("result")).toString().isEmpty())
+            || (entry.value(QStringLiteral("result")).toString().isEmpty()
+                && !GameArchive::clockExpired(entry)))
             continue;
         // A pasted terminal position has no played moves. A timed game
         // can legitimately end before White moves.
         const bool timed = entry.value(QStringLiteral("seconds")).toInt() > 0;
         if (!timed && entry.value(QStringLiteral("moves")).toArray().isEmpty())
             continue;
+        const auto outcome = GameArchive::recordedOutcome(entry);
+        if (outcome == chess::Outcome::Ongoing)
+            continue;
         const int side = entry.value(QStringLiteral("computer")).toInt(-1);
         if (side < 0) {
             ++record.localGames;
             continue;
         }
-        const auto outcome = GameArchive::recordedOutcome(entry);
         if (outcome == chess::Outcome::Draw)
             ++record.draws;
         else if (outcome == chess::Outcome::WhiteWins || outcome == chess::Outcome::BlackWins) {

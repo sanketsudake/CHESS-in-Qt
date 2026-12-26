@@ -1,10 +1,10 @@
 # CINES session verification
 
-The [regression summary](summary.md) covers the nine bugs from the [v1.5.0 audit](confirmed-bugs.md).
+The [regression summary](summary.md) covers the [v1.5.0 audit](confirmed-bugs.md) and six follow-up cases.
 The tests check the repaired behavior.
 
 The [Specular workflow](https://github.com/specular-org/Specular/blob/cd680abbdaba0530832c9b07b511fc2371943169/skills/workflow-overview.md) was run phase by phase.
-This directory contains a TLA+ model, seven Qt event traces, a recorder and application tests.
+This directory contains a TLA+ model, nine Qt event traces, a recorder and application tests.
 
 ## Replay with Java and Python
 
@@ -19,7 +19,7 @@ echo '9b36e67cd0e1200c7c9cb7cb33ee3b23ace9df55d15e90a9a939f04a5a771ea1  build/sp
 python3 verification/check.py --samples
 ```
 
-The command checks all seven [samples](samples), the baseline, the four original properties and the [update checks](spec/brief-coverage.md).
+The command checks all nine [samples](samples), the baseline, the four original properties and the [update checks](spec/brief-coverage.md).
 It returns 2 when the modeled violations are present, 1 for a replay or tooling error and 0 when all safety properties hold.
 See [TLC results](spec/bug-report.md) for the current and original runs.
 Detailed TLC logs go in verification/spec/output.
@@ -43,7 +43,7 @@ After a code change, record fresh traces and verify them before replacing the sa
 
 The quick checks set a three-second clock through the controller.
 Export `CINES_FULL_MINUTE=1` to run with the real 1+0 time control.
-For the engine test, set `CINES_TEST_ENGINE` to a trusted Stockfish executable outside the locations CINES searches.
-The engine test skips if the variable is absent.
+For both engine tests, set `CINES_TEST_ENGINE` to a trusted Stockfish executable outside the locations CINES searches.
+The engine tests skip if the variable is absent.
 
 See [instrumentation](harness/INSTRUMENTATION.md) and [trace coverage](harness/trace-coverage.md) for details.

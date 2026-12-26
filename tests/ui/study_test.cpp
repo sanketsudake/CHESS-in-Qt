@@ -90,10 +90,61 @@ TEST(Study, ReviewPreservesAdjudicationAndNamesUntilTheFirstEdit)
     game.redo();
     EXPECT_EQ(game.pgn(), pgn);
     game.undo();
+    game.selectSquare(chess::Square::E2);
+    ASSERT_TRUE(game.moveTo(chess::Square::E4));
+    EXPECT_EQ(game.pgn(), pgn);
+    game.undo();
     game.selectSquare(chess::Square::D2);
     ASSERT_TRUE(game.moveTo(chess::Square::D4));
     EXPECT_TRUE(game.pgn().contains(QStringLiteral("1. d4 *")));
     EXPECT_TRUE(game.pgn().contains(QStringLiteral("[Result \"*\"]")));
+}
+
+TEST(Study, ReplayingTheSamePromotionKeepsTheLineUntilTheChoiceChanges)
+{
+    QString error;
+    const auto study
+        = readPgn(QStringLiteral("[FEN \"4k3/P7/8/8/8/8/8/4K3 w - - 0 1\"]\n\n1. a8=Q+ Ke7 1-0"), error);
+    ASSERT_TRUE(study) << error.toStdString();
+    GameController game;
+    game.restore(*study);
+    const auto pgn = game.pgn();
+    game.selectSquare(chess::Square::A7);
+    ASSERT_TRUE(game.moveTo(chess::Square::A8));
+    game.finishPromotion(chess::PieceType::Queen);
+    EXPECT_EQ(game.currentPly(), 1U);
+    EXPECT_TRUE(game.canRedo());
+    EXPECT_EQ(game.pgn(), pgn);
+    game.undo();
+    game.selectSquare(chess::Square::A7);
+    ASSERT_TRUE(game.moveTo(chess::Square::A8));
+    game.finishPromotion(chess::PieceType::Rook);
+    EXPECT_FALSE(game.canRedo());
+    EXPECT_TRUE(game.pgn().trimmed().endsWith(QStringLiteral("a8=R+ *")));
+}
+
+TEST(Study, CanReviewAnOlderContinuationAfterBishopUnderpromotion)
+{
+    const auto setup = QStringLiteral("[SetUp \"1\"]\n[FEN \"4k3/P7/8/8/8/8/8/3BK3 w - - 0 1\"]\n\n");
+    QString error;
+    const auto old = readPgn(setup + QStringLiteral("1. a8=B Ke7 *"), error);
+    ASSERT_TRUE(old) << error.toStdString();
+    GameController game;
+    game.restore(*old);
+    game.redo();
+    EXPECT_TRUE(game.isGameOver());
+    EXPECT_TRUE(game.canRedo());
+    game.selectSquare(chess::Square::E8);
+    EXPECT_FALSE(game.moveTo(chess::Square::E7));
+    game.redo();
+    EXPECT_EQ(game.currentPly(), 2U);
+    EXPECT_EQ(game.outcome(), chess::Outcome::Draw);
+    EXPECT_TRUE(game.pgn().contains(QStringLiteral("1. a8=B Ke7 1/2-1/2")));
+    EXPECT_TRUE(readPgn(game.pgn(), error));
+
+    EXPECT_FALSE(readPgn(setup + QStringLiteral("1. a8=B Ke5 *"), error));
+    EXPECT_FALSE(readPgn(QStringLiteral("[FEN \"4k3/8/8/8/8/8/8/4K3 w - - 0 1\"]\n1. Ke2 *"), error));
+    EXPECT_FALSE(readPgn(QStringLiteral("1. f3 e5 2. g4 Qh4# 3. Kf2 *"), error));
 }
 
 TEST(Study, HighlightsAMissedMate)

@@ -134,6 +134,22 @@ bool canMateByMaterial(const Material& attacker, const Material& defender)
     const bool dark = attacker.darkSquareBishops + defender.darkSquareBishops > 0;
     return (light && dark) || defender.of(PieceType::Pawn) > 0 || defender.of(PieceType::Knight) > 0;
 }
+
+bool hasMatingMaterial(const Position& position, Color side)
+{
+    return canMateByMaterial(
+        countMaterial(position.board, side), countMaterial(position.board, opposite(side)));
+}
+
+// If every legal reply is a capture, the captured material cannot take
+// part in a future mate. A single alternative keeps the position live.
+template<typename Predicate>
+bool allRepliesForceCapture(const Position& position, const MoveList& moves, Predicate afterCapture)
+{
+    return !moves.empty() && std::ranges::all_of(moves, [&](const Move& move) {
+        return move.isCapture() && afterCapture(applyMove(position, move));
+    });
+}
 } // namespace
 
 bool hasInsufficientMaterial(const Position& position)
@@ -145,19 +161,25 @@ bool hasInsufficientMaterial(const Position& position)
 
 TerminalReason timeoutReason(const Position& position)
 {
-    const auto opponent = countMaterial(position.board, opposite(position.sideToMove));
-    const auto flagged = countMaterial(position.board, position.sideToMove);
-    return canMateByMaterial(opponent, flagged) ? TerminalReason::TimeForfeit : TerminalReason::TimeoutDraw;
+    const auto opponent = opposite(position.sideToMove);
+    if (!hasMatingMaterial(position, opponent)
+        || allRepliesForceCapture(position, generateLegalMoves(position),
+            [opponent](const Position& next) { return !hasMatingMaterial(next, opponent); })) {
+        return TerminalReason::TimeoutDraw;
+    }
+    return TerminalReason::TimeForfeit;
 }
 
 TerminalReason terminalReason(const Position& position)
 {
     // Having no legal move is checked first: a mate delivered on the hundredth
     // ply ends the game as a mate, not as a fifty-move draw.
-    if (generateLegalMoves(position).empty()) {
+    const auto moves = generateLegalMoves(position);
+    if (moves.empty()) {
         return isInCheck(position) ? TerminalReason::Checkmate : TerminalReason::Stalemate;
     }
-    if (hasInsufficientMaterial(position)) {
+    if (hasInsufficientMaterial(position)
+        || allRepliesForceCapture(position, moves, hasInsufficientMaterial)) {
         return TerminalReason::InsufficientMaterial;
     }
     if (position.halfmoveClock >= 100) {

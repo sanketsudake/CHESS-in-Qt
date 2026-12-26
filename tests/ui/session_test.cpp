@@ -7,6 +7,7 @@
 #include <QSettings>
 #include <QSignalSpy>
 #include <QTemporaryDir>
+#include <QTest>
 
 #include <gtest/gtest.h>
 
@@ -57,6 +58,30 @@ TEST(GameClock, FlagFallStopsPlayAndSetsPgnResult)
     EXPECT_FALSE(game.isGameOver());
 }
 
+TEST(GameClock, SnapshotAtExpiryUsesTheClockBeforeTheNextTick)
+{
+    for (const bool bareKing : {false, true}) {
+        GameController game;
+        if (bareKing) {
+            ASSERT_TRUE(game.setPositionFromFen(QStringLiteral("4k3/8/8/8/8/8/8/R3K3 w - - 0 1")));
+        }
+        auto state = game.snapshot();
+        state.options.seconds = 60;
+        state.remaining = {30, 60000};
+        game.restore(state);
+        // Wait past the deadline without dispatching the timer callback.
+        QTest::qSleep(45);
+        ASSERT_FALSE(game.isGameOver());
+        const auto atDeadline = game.snapshot();
+        ASSERT_EQ(atDeadline.remaining[0], 0);
+        EXPECT_EQ(atDeadline.outcome(), bareKing ? chess::Outcome::Draw : chess::Outcome::BlackWins);
+        GameController resumed;
+        resumed.restore(atDeadline);
+        EXPECT_TRUE(resumed.isGameOver());
+        EXPECT_EQ(atDeadline.result, resumed.statusText());
+    }
+}
+
 TEST(GameClock, BareKingCannotWinOnTime)
 {
     GameController game;
@@ -75,6 +100,22 @@ TEST(GameClock, BareKingCannotWinOnTime)
     GameController reopened;
     reopened.restore(game.snapshot());
     EXPECT_EQ(reopened.outcome(), chess::Outcome::Draw);
+}
+
+TEST(GameClock, ForcedCaptureEndsTheGameBeforeTheClockCanAwardAWin)
+{
+    GameController game;
+    ASSERT_TRUE(game.setPositionFromFen(QStringLiteral("8/8/8/8/8/1K6/1R6/k7 w - - 12 52")));
+    auto state = game.snapshot();
+    state.options.seconds = 60;
+    state.remaining = {60000, 60000};
+    game.restore(state);
+    game.selectSquare(Square::B2);
+    ASSERT_TRUE(game.moveTo(Square::B1));
+    EXPECT_EQ(game.outcome(), chess::Outcome::Draw);
+    EXPECT_FALSE(game.liveTimed());
+    EXPECT_EQ(game.snapshot().outcome(), chess::Outcome::Draw);
+    EXPECT_TRUE(game.pgn().trimmed().endsWith(QStringLiteral("1/2-1/2")));
 }
 
 TEST(GameArchive, ResumeUsesOnlyTheLocalEnginePreference)
@@ -107,6 +148,28 @@ TEST(GameArchive, ResumeUsesOnlyTheLocalEnginePreference)
     resumed = GameArchive::decode(entry);
     ASSERT_TRUE(resumed);
     EXPECT_TRUE(resumed->options.stockfish.isEmpty());
+}
+
+TEST(GameArchive, RetainsLegacyMovesPastANewlyDetectedDraw)
+{
+    QTemporaryDir temp;
+    GameArchive archive(temp.filePath(QStringLiteral("games.json")));
+    GameController game;
+    ASSERT_TRUE(game.setPositionFromFen(QStringLiteral("4k3/P7/8/8/8/8/8/3BK3 w - - 0 1")));
+    ASSERT_TRUE(archive.save(game.snapshot()));
+    auto entry = archive.entries().first();
+    entry.insert(QStringLiteral("moves"), QJsonArray{QStringLiteral("a7a8b"), QStringLiteral("e8e7")});
+    entry.insert(QStringLiteral("ply"), 2);
+    const auto old = GameArchive::decode(entry);
+    ASSERT_TRUE(old);
+    game.restore(*old);
+    EXPECT_EQ(game.currentPly(), 2U);
+    EXPECT_EQ(game.outcome(), chess::Outcome::Draw);
+    EXPECT_TRUE(game.pgn().contains(QStringLiteral("1. a8=B Ke7 1/2-1/2")));
+    ASSERT_TRUE(archive.save(game.snapshot()));
+    ASSERT_TRUE(GameArchive::decode(archive.entries().first()));
+    entry.insert(QStringLiteral("moves"), QJsonArray{QStringLiteral("a7a8b"), QStringLiteral("e8e5")});
+    EXPECT_FALSE(GameArchive::decode(entry));
 }
 
 TEST(GameArchive, AtomicSaveRetainsMovesAndHistoryCursor)

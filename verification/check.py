@@ -45,7 +45,7 @@ def main():
     if not JAR.is_file():
         sys.exit("Set TLA2TOOLS to the path of tla2tools.jar.")
     template = (SPEC / "Trace.cfg").read_text()
-    for name in (*HUNTS, "control", "same", "edit"):
+    for name in (*HUNTS, "control", "same", "edit", "replay", "deadline"):
         trace = ROOT / folder / f"{name}.ndjson"
         if not trace.is_file():
             sys.exit("Run verification/harness/run.sh first.")

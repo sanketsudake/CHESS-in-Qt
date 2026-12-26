@@ -1,9 +1,10 @@
 {
   "version": 1,
-  "run_id": "cines-9003676",
-  "summary": "All nine v1.5.0 session regressions passed.",
+  "run_id": "cines-fa7fde4",
+  "summary": "All nine earlier regressions and six follow-up cases passed.",
   "validation_limits": [
-    "The bounded opening model covers the first four findings. The others have direct Qt tests."
+    "The opening model covers one half-move. Additional C++ and Qt tests check other cases.",
+    "Material and immediate forced captures do not resolve every dead position."
   ],
   "findings": [
     {
@@ -129,6 +130,82 @@
       "evidence": [
         "summary.md",
         "investigation.md",
+        "harness/src/probes.cpp"
+      ]
+    },
+    {
+      "id": "CB-10",
+      "title": "Forced removal of the last rook",
+      "status": "FIXED",
+      "source": "code-review",
+      "cause": "The clock decision considered material before the only legal capture.",
+      "trigger": "Flag with Kxb1 forced and no pieces left after it.",
+      "consequence": "Play ends as a draw before expiry.",
+      "evidence": [
+        "summary.md"
+      ]
+    },
+    {
+      "id": "CB-11",
+      "title": "Older continuation after a bishop promotion",
+      "status": "FIXED",
+      "source": "code-review",
+      "cause": "A new draw condition rejected earlier move histories.",
+      "trigger": "Reopen an older a8=B Ke7 record.",
+      "consequence": "Both validated moves remain available for review.",
+      "evidence": [
+        "summary.md"
+      ]
+    },
+    {
+      "id": "CB-12",
+      "title": "Replaying an identical move",
+      "status": "FIXED",
+      "source": "code-review",
+      "cause": "The controller treated recorded moves as edits.",
+      "trigger": "Repeat e4 manually in review.",
+      "consequence": "The line and recorded score survive.",
+      "evidence": [
+        "summary.md",
+        "spec/bug-report.md"
+      ]
+    },
+    {
+      "id": "CB-13",
+      "title": "Clock expires before the next tick",
+      "status": "FIXED",
+      "source": "code-review",
+      "cause": "Result text depended on the last timer event.",
+      "trigger": "Paste a position between expiry and the timer callback.",
+      "consequence": "The expired game counts immediately.",
+      "evidence": [
+        "summary.md",
+        "spec/bug-report.md"
+      ]
+    },
+    {
+      "id": "CB-14",
+      "title": "System engine selected after preference reset",
+      "status": "FIXED",
+      "source": "code-review",
+      "cause": "A missing preference suppressed the fallback notice.",
+      "trigger": "Resume Stockfish after clearing the local preference.",
+      "consequence": "The status bar reports the system installation.",
+      "evidence": [
+        "summary.md",
+        "harness/src/probes.cpp"
+      ]
+    },
+    {
+      "id": "CB-15",
+      "title": "Lost moves after a save error",
+      "status": "FIXED",
+      "source": "code-review",
+      "cause": "New game ignored a failed save.",
+      "trigger": "Start a new game when the archive cannot be written.",
+      "consequence": "The original game remains available to copy and retry.",
+      "evidence": [
+        "summary.md",
         "harness/src/probes.cpp"
       ]
     }

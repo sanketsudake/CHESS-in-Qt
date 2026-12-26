@@ -16,6 +16,8 @@ SCENARIOS = {
     "import": "Start Timeout",
     "same": "Start Open Accept",
     "edit": "Start Play Timeout Review Edit",
+    "replay": "Start Play Timeout Review Replay",
+    "deadline": "Start PasteAtExpiry",
 }
 
 

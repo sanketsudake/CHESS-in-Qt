@@ -198,8 +198,8 @@ void MainWindow::openPgn()
         QMessageBox::warning(this, tr("Open game"), error);
         return;
     }
-    saveGame();
-    controller_->restore(*study);
+    if (saveGame())
+        controller_->restore(*study);
 }
 
 void MainWindow::savePgn()
@@ -239,8 +239,11 @@ void MainWindow::openHistory()
         const auto date = QDateTime::fromString(entry.value(QStringLiteral("saved")).toString(), Qt::ISODate)
                               .toLocalTime();
         auto result = entry.value(QStringLiteral("result")).toString();
-        if (GameArchive::clockExpired(entry) && GameArchive::recordedOutcome(entry) == chess::Outcome::Draw)
-            result = tr("Time is up — draw by insufficient mating material");
+        if (GameArchive::clockExpired(entry)) {
+            const auto outcome = GameArchive::recordedOutcome(entry);
+            if (result.isEmpty() || outcome == chess::Outcome::Draw)
+                result = GameController::timeoutText(outcome);
+        }
         labels << tr("%1.  %2   ·   %3   ·   %4")
                       .arg(labels.size() + 1)
                       .arg(date.toString(QStringLiteral("d MMM  HH:mm")),
@@ -277,7 +280,9 @@ void MainWindow::openHistory()
         const auto path = QSettings().value(QStringLiteral("engine/stockfish")).toString();
         if (saved->options.stockfish.isEmpty())
             statusBar()->showMessage(tr("Stockfish unavailable. Using the built-in opponent."), 5000);
-        else if (!path.isEmpty() && path != saved->options.stockfish)
+        else if (path.isEmpty())
+            statusBar()->showMessage(tr("No Stockfish path selected. Using the system installation."), 5000);
+        else if (path != saved->options.stockfish)
             statusBar()->showMessage(
                 tr("Selected Stockfish unavailable. Using the system installation."), 5000);
     }
@@ -286,12 +291,11 @@ void MainWindow::openHistory()
 void MainWindow::chooseNewGame()
 {
     const auto options = chooseMatch(this, controller_->options());
-    if (!options)
+    if (!options || !saveGame())
         return;
     if (options->computer) {
         flipAction_->setChecked(options->computer == chess::Color::White);
     }
-    saveGame();
     controller_->startMatch(*options);
 }
 
@@ -459,7 +463,15 @@ void MainWindow::saveSettings() const
 
 void MainWindow::closeEvent(QCloseEvent* event)
 {
-    saveGame();
+    if (!saveGame()) {
+        const auto choice = QMessageBox::warning(this, tr("Game not saved"),
+            tr("Close without saving? Choose Cancel to keep playing or copy the game."),
+            QMessageBox::Discard | QMessageBox::Cancel, QMessageBox::Cancel);
+        if (choice != QMessageBox::Discard) {
+            event->ignore();
+            return;
+        }
+    }
     QSettings().setValue(QStringLiteral("view/sound"), soundAction_->isChecked());
     saveSettings();
     QMainWindow::closeEvent(event);
@@ -500,7 +512,8 @@ void MainWindow::onGameOver(chess::Outcome outcome, chess::TerminalReason reason
     result.addButton(tr("Review game"), QMessageBox::RejectRole);
     result.exec();
     if (result.clickedButton() == rematch) {
-        controller_->startMatch(controller_->options());
+        if (saveGame())
+            controller_->startMatch(controller_->options());
     } else if (result.clickedButton() == start) {
         chooseNewGame();
     }
@@ -530,7 +543,7 @@ void MainWindow::pasteFenFromClipboard()
     const QString text = QApplication::clipboard()->text();
     // The clock keeps running between move saves. Capture that debit before
     // replacing the game ID, even when no move has been made yet.
-    if (controller_->liveTimed() && !saveGame())
+    if (!saveGame())
         return;
     if (!controller_->setPositionFromFen(text)) {
         // Say what was wrong with it. "Does not hold a position" is unhelpful

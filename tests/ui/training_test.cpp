@@ -168,6 +168,16 @@ TEST(Training, ExcludesPastedResultsAndCorrectsOldTimeoutWins)
     game.restore(state);
     ASSERT_TRUE(archive.save(game.snapshot()));
     EXPECT_EQ(statistics(archive.entries()).localGames, 1);
+
+    // Before the fix a save between expiry and the next tick had a
+    // completed clock and outcome but no display text.
+    auto expired = archive.entries().first();
+    expired.insert(QStringLiteral("result"), QString{});
+    EXPECT_EQ(statistics({expired}).localGames, 1);
+    expired.insert(QStringLiteral("computer"), static_cast<int>(chess::Color::Black));
+    EXPECT_EQ(statistics({expired}).losses, 1);
+    expired.insert(QStringLiteral("white"), 100);
+    EXPECT_EQ(statistics({expired}).losses, 0);
 }
 
 TEST(Training, BoardRetriesThenPlaysTheForcedReplyAndRecordsMate)

@@ -1,5 +1,15 @@
 # Model-checking results
 
+## Follow-up on PR 20
+
+TLC matched all 39 events in nine sessions at both clock speeds.
+The original four searches and both update configurations completed without a violation.
+The baseline and the search without timeout each found 20 distinct states.
+Each search with one timeout found 37 distinct states at depth 9.
+All queues drained.
+The two new traces check [expiry during paste](../samples/deadline.ndjson) and [manual replay](../samples/replay.ndjson).
+The stored samples combine the original seven sessions with these two new one-minute sessions.
+
 ## Repaired application at 9003676
 
 The seven real traces matched all 32 recorded states.

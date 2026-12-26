@@ -10,11 +10,15 @@
 
 #include <QApplication>
 #include <QClipboard>
+#include <QDir>
+#include <QFile>
 #include <QFileInfo>
 #include <QInputDialog>
 #include <QMessageBox>
 #include <QSettings>
 #include <QSignalSpy>
+#include <QStandardPaths>
+#include <QStatusBar>
 #include <QTest>
 #include <QTimer>
 
@@ -118,7 +122,47 @@ void flip(MainWindow& window, GameController& game)
     }
 }
 
-void customEngine(MainWindow& window, GameController& game)
+void failedSave(MainWindow& window, GameController& game, const GameArchive& archive)
+{
+    // The test profile is isolated by sessions.cpp. A directory in place of
+    // the archive makes the actual QSaveFile commit fail on any platform.
+    const auto path
+        = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation) + QStringLiteral("/games.json");
+    if (!QDir().mkpath(path))
+        qFatal("Could not block the archive");
+    move(game, "e4");
+    const auto id = game.gameId();
+    const auto pgn = game.pgn();
+    const auto newGame = [&] {
+        QTimer::singleShot(50, [] {
+            auto* dialog = qobject_cast<QDialog*>(QApplication::activeModalWidget());
+            if (!dialog)
+                qFatal("Missing New game dialog");
+            dialog->accept();
+        });
+        trigger(window, QStringLiteral("&New Game…"));
+    };
+    newGame();
+    QApplication::clipboard()->setText(QString::fromStdString(chess::Game{}.fen()));
+    trigger(window, QStringLiteral("&Paste Position (FEN)"));
+    QTimer::singleShot(50, [] {
+        auto* box = qobject_cast<QMessageBox*>(QApplication::activeModalWidget());
+        if (!box)
+            qFatal("Missing close warning");
+        box->reject();
+    });
+    const bool retained
+        = !window.close() && game.gameId() == id && game.pgn() == pgn && archive.entries().isEmpty();
+    if (!QDir().rmdir(path))
+        qFatal("Could not unblock the archive");
+    newGame();
+    const auto rows = archive.entries();
+    const auto saved = rows.isEmpty() ? std::nullopt : GameArchive::decode(rows.first());
+    const bool recovered = saved && saved->id == id && saved->game.currentPly() == 1 && game.gameId() != id;
+    std::printf("retained=%d recovered=%d\n", retained, recovered);
+}
+
+void customEngine(MainWindow& window, GameController& game, bool reset)
 {
     const auto path = qEnvironmentVariable("CINES_TEST_ENGINE");
     if (path.isEmpty() || !QFileInfo(path).isExecutable())
@@ -135,6 +179,16 @@ void customEngine(MainWindow& window, GameController& game)
         qFatal("Stockfish did not play");
     const auto id = game.snapshot().id;
     game.newGame();
+    if (reset) {
+        // Only this isolated process sees the second installation on PATH.
+        const auto home = qgetenv("HOME");
+        const auto system = QString::fromUtf8(home) + QStringLiteral("/stockfish");
+        if (!QFile::link(path, system))
+            qFatal("Could not link system Stockfish");
+        qputenv("PATH", home + QDir::listSeparator().toLatin1() + qgetenv("PATH"));
+        QSettings().remove(key);
+    }
+    window.statusBar()->clearMessage();
     QTimer::singleShot(50, [] {
         auto* dialog = qobject_cast<QInputDialog*>(QApplication::activeModalWidget());
         if (!dialog)
@@ -142,9 +196,18 @@ void customEngine(MainWindow& window, GameController& game)
         dialog->accept();
     });
     trigger(window, QStringLiteral("Recent games…"));
-    if (game.snapshot().id != id || QSettings().value(key).toString() != path)
+    if (game.snapshot().id != id || (!reset && QSettings().value(key).toString() != path))
         qFatal("Wrong record or lost setting");
     const auto resumed = game.options().stockfish;
+    if (reset) {
+        const bool system = !resumed.isEmpty() && resumed == Engine::installedStockfish();
+        const bool notice
+            = window.statusBar()->currentMessage().contains(QStringLiteral("system installation"));
+        std::printf("system=%d notice=%d\n", system, notice);
+        return;
+    }
+    if (!window.statusBar()->currentMessage().isEmpty())
+        qFatal("Unexpected fallback notice");
     std::printf("sameEngine=%d builtIn=%d warnings=%lld\n", resumed == path, resumed.isEmpty(),
         static_cast<long long>(warnings.size()));
 }
@@ -152,7 +215,9 @@ void customEngine(MainWindow& window, GameController& game)
 
 int probes(const QString& name, MainWindow& window, GameController& game, const GameArchive& archive)
 {
-    if (name == QStringLiteral("flag"))
+    if (name == QStringLiteral("failed-save"))
+        failedSave(window, game, archive);
+    else if (name == QStringLiteral("flag"))
         flag();
     else if (name == QStringLiteral("material"))
         material();
@@ -161,7 +226,9 @@ int probes(const QString& name, MainWindow& window, GameController& game, const 
     else if (name == QStringLiteral("flip"))
         flip(window, game);
     else if (name == QStringLiteral("engine"))
-        customEngine(window, game);
+        customEngine(window, game, false);
+    else if (name == QStringLiteral("engine-reset"))
+        customEngine(window, game, true);
     else if (name == QStringLiteral("stats")) {
         QTimer::singleShot(50, [] {
             if (auto* box = qobject_cast<QMessageBox*>(QApplication::activeModalWidget()))

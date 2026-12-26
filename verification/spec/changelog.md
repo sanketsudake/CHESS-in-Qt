@@ -29,3 +29,10 @@ It tracks a separate PGN header through navigation and an alternative first move
 It accepts a completed zero-move export.
 Update.tla uses MCStep for all changed and interacting actions.
 The [current checks](bug-report.md) include new same-game and edit controls.
+
+## Round 4
+
+Replay uses the Forward transition for an identical move.
+PasteAtExpiry records a flag before switching positions.
+Trace compares the actual count of completed games after every event.
+The [results](bug-report.md) cover the stored samples and fresh three-second and one-minute sessions.

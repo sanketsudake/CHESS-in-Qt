@@ -68,7 +68,7 @@ struct Material {
 // Material alone rules out mate for both players, even with cooperation.
 [[nodiscard]] bool hasInsufficientMaterial(const Position& position);
 
-// The side to move ran out of time. Only the opponent needs mating material.
+// The opponent must retain mating material through at least one legal reply.
 [[nodiscard]] TerminalReason timeoutReason(const Position& position);
 
 // Why this position is terminal, considering only what a single position can

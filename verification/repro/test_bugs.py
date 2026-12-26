@@ -1,4 +1,4 @@
-"""Run the CINES v1.5.0 regression cases against the real app offscreen."""
+"""Run CINES session regression cases against the real app offscreen."""
 import json
 import os
 from pathlib import Path
@@ -64,6 +64,17 @@ class Regressions(unittest.TestCase):
         self.assertEqual(stages["Edit"]["state"]["result"], "*")
         self.assertEqual(stages["Edit"]["completed"], 1)
 
+    def test_replaying_the_same_move_keeps_the_full_result(self):
+        stages = session("replay", "Start Play Timeout Review Replay")
+        self.assertEqual(stages["Replay"]["state"]["result"], "1-0")
+        self.assertEqual(stages["Replay"]["completed"], 1)
+
+    def test_paste_at_expiry_counts_the_original_game(self):
+        final = session("deadline", "Start PasteAtExpiry")["PasteAtExpiry"]
+        self.assertEqual(final["state"]["session"]["active"], "other")
+        self.assertEqual(final["savedMs"], 0)
+        self.assertEqual(final["completed"], 1)
+
     def test_bug4_finished_export_can_reopen_without_moves(self):
         final = session("import", "Start Timeout")["Timeout"]
         self.assertEqual(final["state"]["result"], "0-1")
@@ -84,12 +95,19 @@ class Regressions(unittest.TestCase):
     def test_bug8_quiet_promotion_keeps_tray_empty(self):
         self.assertEqual(probe("captures"), "controlHasPawn=1 quietPromotionHasPawn=0 unchanged=1")
 
+    def test_failed_save_preserves_moves_until_a_successful_retry(self):
+        self.assertEqual(probe("failed-save"), "retained=1 recovered=1")
+
     def test_finished_fen_is_not_a_played_match(self):
         self.assertEqual(probe("stats"), "ply=0 localGames=0")
 
     @unittest.skipUnless(os.getenv("CINES_TEST_ENGINE"), "Supply a trusted, manually installed Stockfish")
     def test_bug9_resume_uses_custom_engine(self):
         self.assertEqual(probe("engine"), "sameEngine=1 builtIn=0 warnings=0")
+
+    @unittest.skipUnless(os.getenv("CINES_TEST_ENGINE"), "Supply a trusted Stockfish")
+    def test_reset_engine_preference_reports_system_fallback(self):
+        self.assertEqual(probe("engine-reset"), "system=1 notice=1")
 
 
 if __name__ == "__main__":

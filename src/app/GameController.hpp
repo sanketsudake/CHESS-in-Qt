@@ -60,6 +60,7 @@ public:
 
     // A sentence for the status bar: whose turn it is, or how the game ended.
     [[nodiscard]] QString statusText() const;
+    [[nodiscard]] static QString timeoutText(chess::Outcome outcome);
 
     // Why a move was refused, phrased for the player. Beside statusText so
     // that all the sentences the interface shows are written in one place.
@@ -153,6 +154,7 @@ private:
     QUuid gameId_ = QUuid::createUuid();
     void setSelection(chess::Square square);
 
+    bool playBoardMove(const chess::Move& move);
     void announceMove();
     Engine engine_;
     MatchOptions options_;
