@@ -171,13 +171,7 @@ bool GameController::moveTo(chess::Square square)
         return true;
     }
 
-    if (!game_.playFrom(from, square)) {
-        emit illegalMoveAttempted(from, square);
-        return false;
-    }
-
-    announceMove();
-    return true;
+    return playBoardMove({from, square});
 }
 
 void GameController::finishPromotion(chess::PieceType piece)
@@ -196,13 +190,24 @@ void GameController::finishPromotion(chess::PieceType piece)
         return;
     }
 
-    if (!game_.playFrom(pending.from, pending.to, piece)) {
-        emit illegalMoveAttempted(pending.from, pending.to);
+    if (!playBoardMove({pending.from, pending.to, piece}))
         clearSelection();
-        return;
-    }
+}
 
+bool GameController::playBoardMove(const chess::Move& move)
+{
+    // Replaying the next move in a study is navigation. Matching includes
+    // the promotion choice and preserves the rest of the line and its score.
+    if (study_ && game_.canRedo() && history()[currentPly()].move == move) {
+        redo();
+        return true;
+    }
+    if (!game_.play(move)) {
+        emit illegalMoveAttempted(move.from, move.to);
+        return false;
+    }
     announceMove();
+    return true;
 }
 
 void GameController::announceMove()

@@ -90,10 +90,37 @@ TEST(Study, ReviewPreservesAdjudicationAndNamesUntilTheFirstEdit)
     game.redo();
     EXPECT_EQ(game.pgn(), pgn);
     game.undo();
+    game.selectSquare(chess::Square::E2);
+    ASSERT_TRUE(game.moveTo(chess::Square::E4));
+    EXPECT_EQ(game.pgn(), pgn);
+    game.undo();
     game.selectSquare(chess::Square::D2);
     ASSERT_TRUE(game.moveTo(chess::Square::D4));
     EXPECT_TRUE(game.pgn().contains(QStringLiteral("1. d4 *")));
     EXPECT_TRUE(game.pgn().contains(QStringLiteral("[Result \"*\"]")));
+}
+
+TEST(Study, ReplayingTheSamePromotionKeepsTheLineUntilTheChoiceChanges)
+{
+    QString error;
+    const auto study
+        = readPgn(QStringLiteral("[FEN \"4k3/P7/8/8/8/8/8/4K3 w - - 0 1\"]\n\n1. a8=Q+ Ke7 1-0"), error);
+    ASSERT_TRUE(study) << error.toStdString();
+    GameController game;
+    game.restore(*study);
+    const auto pgn = game.pgn();
+    game.selectSquare(chess::Square::A7);
+    ASSERT_TRUE(game.moveTo(chess::Square::A8));
+    game.finishPromotion(chess::PieceType::Queen);
+    EXPECT_EQ(game.currentPly(), 1U);
+    EXPECT_TRUE(game.canRedo());
+    EXPECT_EQ(game.pgn(), pgn);
+    game.undo();
+    game.selectSquare(chess::Square::A7);
+    ASSERT_TRUE(game.moveTo(chess::Square::A8));
+    game.finishPromotion(chess::PieceType::Rook);
+    EXPECT_FALSE(game.canRedo());
+    EXPECT_TRUE(game.pgn().trimmed().endsWith(QStringLiteral("a8=R+ *")));
 }
 
 TEST(Study, HighlightsAMissedMate)

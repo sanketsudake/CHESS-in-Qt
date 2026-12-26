@@ -153,6 +153,7 @@ private:
     QUuid gameId_ = QUuid::createUuid();
     void setSelection(chess::Square square);
 
+    bool playBoardMove(const chess::Move& move);
     void announceMove();
     Engine engine_;
     MatchOptions options_;
