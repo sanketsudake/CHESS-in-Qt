@@ -32,9 +32,9 @@ ManifestVersion: {schema}
     write("", "version", "DefaultLocale: en-US")
     write(".installer", "installer", f"""InstallerType: zip
 NestedInstallerType: portable
+ArchiveBinariesDependOnPath: true
 NestedInstallerFiles:
 - RelativeFilePath: {name}\\cines.exe
-  PortableCommandAlias: cines
 UpgradeBehavior: uninstallPrevious
 Installers:
 - Architecture: x64

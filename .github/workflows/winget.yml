@@ -46,11 +46,13 @@ jobs:
           winget settings --enable LocalManifestFiles
           try {
             winget install --manifest "$env:MANIFEST" --scope user --disable-interactivity
-            $link = "$env:LOCALAPPDATA\Microsoft\WinGet\Links\cines.exe"
-            # Exercise the same command line as a portable WinGet user.
-            # ShellExecute can block waiting for a desktop on a CI service.
-            Get-Item $link | Format-List FullName,LinkTarget
-            $game = Start-Process -FilePath $link -NoNewWindow -PassThru
+            # A new terminal picks up the user PATH written by WinGet.
+            # Qt needs the executable and its libraries in the same directory.
+            $env:PATH = "$env:PATH;" + [Environment]::GetEnvironmentVariable('Path', 'User')
+            $exe = (Get-Command cines.exe -CommandType Application).Source
+            Write-Host "Launching $exe"
+            if (!(Test-Path (Join-Path (Split-Path $exe) 'Qt6Core.dll'))) { throw 'Missing Qt' }
+            $game = Start-Process -FilePath $exe -NoNewWindow -PassThru
             Write-Host "Checking process $($game.Id)"
             try {
               if (!$game.WaitForInputIdle(30000)) { throw "CINES did not start" }
@@ -65,7 +67,7 @@ jobs:
               }
             }
             winget uninstall --manifest "$env:MANIFEST" --disable-interactivity
-            if (Test-Path $link) { throw "WinGet did not remove the portable alias" }
+            if (Test-Path $exe) { throw "WinGet did not remove CINES" }
           } finally {
             winget settings --disable LocalManifestFiles
           }
