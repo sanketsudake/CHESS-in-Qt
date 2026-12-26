@@ -73,6 +73,7 @@ public:
 
     [[nodiscard]] const chess::Game& game() const { return game_; }
     [[nodiscard]] bool studying() const { return study_; }
+    [[nodiscard]] QUuid gameId() const { return gameId_; }
     [[nodiscard]] SavedGame snapshot() const;
     void restore(const SavedGame& saved);
     [[nodiscard]] bool liveTimed() const { return options_.seconds > 0 && !isGameOver(); }

@@ -215,17 +215,19 @@ void MainWindow::savePgn()
     }
 }
 
-void MainWindow::saveGame()
+bool MainWindow::saveGame()
 {
     if (controller_->history().empty() && !controller_->isGameOver() && !controller_->liveTimed())
-        return;
-    if (!archive_.save(controller_->snapshot())) {
-        statusBar()->showMessage(tr("Could not save the game. Use Copy Game to keep the moves."), 6000);
-    }
+        return true;
+    if (archive_.save(controller_->snapshot()))
+        return true;
+    statusBar()->showMessage(tr("Could not save the game. Use Copy Game to keep the moves."), 6000);
+    return false;
 }
 
 void MainWindow::openHistory()
 {
+    const auto originalId = controller_->gameId();
     const auto entries = archive_.entries();
     if (entries.isEmpty()) {
         QMessageBox::information(
@@ -251,14 +253,21 @@ void MainWindow::openHistory()
         this, tr("Recent games"), tr("Choose a game to resume or review"), labels, 0, false, &ok);
     if (!ok)
         return;
-    auto saved = GameArchive::decode(entries.at(labels.indexOf(choice)));
+    // The dialog runs a nested event loop. A timeout, engine reply or
+    // rematch may have changed the match or the selected archive entry.
+    const auto index = labels.indexOf(choice);
+    if (index < 0 || controller_->gameId() != originalId || !archive_.entries().contains(entries.at(index))) {
+        statusBar()->showMessage(tr("The game changed. Open Recent games again."), 5000);
+        return;
+    }
+    const auto& selected = entries.at(index);
+    auto saved = GameArchive::decode(selected);
     if (!saved) {
         QMessageBox::warning(this, tr("Recent games"), tr("The saved moves are invalid."));
         return;
     }
-    if (saved->id == controller_->snapshot().id)
+    if (saved->id == originalId || !saveGame())
         return;
-    saveGame();
     if (saved->options.computer)
         flipAction_->setChecked(saved->options.computer == chess::Color::White);
     controller_->restore(*saved);
@@ -509,6 +518,10 @@ void MainWindow::copyFenToClipboard()
 void MainWindow::pasteFenFromClipboard()
 {
     const QString text = QApplication::clipboard()->text();
+    // The clock keeps running between move saves. Capture that debit before
+    // replacing the game ID, even when no move has been made yet.
+    if (controller_->liveTimed() && !saveGame())
+        return;
     if (!controller_->setPositionFromFen(text)) {
         // Say what was wrong with it. "Does not hold a position" is unhelpful
         // when the record parsed and was simply not a board that could occur.
