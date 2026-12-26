@@ -7,6 +7,7 @@
 
 #include <QCoreApplication>
 #include <QDate>
+#include <QJsonArray>
 
 namespace cines {
 namespace {
@@ -212,8 +213,17 @@ bool GameController::playBoardMove(const chess::Move& move)
 
 void GameController::announceMove()
 {
-    if (study_)
+    if (study_) {
         headers_.remove(QStringLiteral("Result"));
+        const auto key = QStringLiteral("Annotations");
+        auto notes = headers_.value(key).toArray();
+        while (notes.size() > static_cast<qsizetype>(game_.currentPly()))
+            notes.removeLast();
+        if (notes.isEmpty())
+            headers_.remove(key);
+        else
+            headers_.insert(key, notes);
+    }
     clock_.completeTurn();
     const chess::PlayedMove& played = game_.history().back();
     emit moveMade(played.move, QString::fromStdString(played.san));
@@ -450,6 +460,9 @@ QString GameController::pgn() const
         read(QStringLiteral("Round"), tags.round);
         read(QStringLiteral("White"), tags.white);
         read(QStringLiteral("Black"), tags.black);
+        const auto notes = headers_.value(QStringLiteral("Annotations")).toArray();
+        for (const auto& note : notes)
+            tags.annotations.push_back(note.toString().toStdString());
         const auto result = headers_.value(QStringLiteral("Result")).toString();
         if (result == QStringLiteral("1-0"))
             tags.adjudication = chess::Outcome::WhiteWins;

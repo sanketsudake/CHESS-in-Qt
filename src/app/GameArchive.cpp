@@ -12,6 +12,7 @@
 namespace cines {
 namespace {
 constexpr int kMaxGames = 50;
+constexpr int kMaxArchiveBytes = 64 * 1024 * 1024;
 constexpr int kMaxPlies = 4096;
 
 QJsonObject encode(const SavedGame& record)
@@ -83,7 +84,7 @@ QList<QJsonObject> GameArchive::entries() const
 {
     QFile file(path_);
     QList<QJsonObject> list;
-    if (!file.open(QIODevice::ReadOnly) || file.size() > 8 * 1024 * 1024)
+    if (!file.open(QIODevice::ReadOnly) || file.size() > kMaxArchiveBytes)
         return list;
     const auto array = QJsonDocument::fromJson(file.readAll()).array();
     for (const auto& item : array) {
@@ -109,6 +110,8 @@ bool GameArchive::save(const SavedGame& record)
     if (!QDir().mkpath(QFileInfo(path_).absolutePath()))
         return false;
     const auto bytes = QJsonDocument(data).toJson(QJsonDocument::Compact);
+    if (bytes.size() > kMaxArchiveBytes)
+        return false;
     QSaveFile file(path_);
     return file.open(QIODevice::WriteOnly) && file.write(bytes) == bytes.size() && file.commit();
 }
