@@ -11,7 +11,7 @@ cask "cines" do
 
   url "https://github.com/sanketsudake/CINES/releases/download/v#{version}/CINES-#{version}-macos-universal.dmg"
   name "CINES"
-  desc "Two player chess"
+  desc "Offline chess with computer play, puzzles and game review"
   homepage "https://github.com/sanketsudake/CINES"
 
   livecheck do
@@ -23,10 +23,7 @@ cask "cines" do
 
   app "CINES.app"
 
-  # The disk image is not signed with an Apple Developer ID, so macOS files it
-  # under quarantine and refuses to open it. Homebrew installs are explicit
-  # enough to clear that; a direct download is not, which is why the release
-  # notes tell those users to right-click and Open instead.
+  # The app has an ad hoc signature until Developer ID signing is available.
   #
   # must_succeed: false keeps the old `system_command` tolerance -- xattr exits
   # non-zero when the path is missing, and that should not fail an install.

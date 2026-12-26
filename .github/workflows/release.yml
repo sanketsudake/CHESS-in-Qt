@@ -202,16 +202,10 @@ jobs:
           cmake --preset release -DCINES_VERSION="${{ needs.version.outputs.version }}"
           cmake --build --preset release
 
-      - name: Package
-        shell: bash
+      - name: Package and test the extracted ZIP
         env:
           NAME: CINES-${{ needs.version.outputs.version }}-windows-x64
-        run: |
-          mkdir -p "$NAME"
-          cp build/release/src/app/cines.exe "$NAME/"
-          cp LICENSE NOTICE "$NAME/"
-          windeployqt --release --no-translations --no-system-d3d-compiler "$NAME/cines.exe"
-          7z a "$NAME.zip" "$NAME"
+        run: ./packaging/windows.ps1 -BuildDir build/release -Name $env:NAME
 
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
@@ -242,6 +236,7 @@ jobs:
         run: |
           cmake --preset release \
             -DCINES_VERSION="${{ needs.version.outputs.version }}" \
+            -DCMAKE_OSX_DEPLOYMENT_TARGET=12.0 \
             -DCMAKE_OSX_ARCHITECTURES="arm64;x86_64"
           cmake --build --preset release
 
@@ -270,9 +265,7 @@ jobs:
         env:
           APP: build/release/src/app/CINES.app
         run: |
-          # Both arches, or the Intel half of "universal" is a fiction.
-          lipo -archs "$APP/Contents/MacOS/CINES" | tee /dev/stderr | grep -q x86_64
-          lipo -archs "$APP/Contents/MacOS/CINES" | grep -q arm64
+          bash packaging/check-macos.sh "$APP" arm64 x86_64
 
           # Qt must come from inside the bundle. A stray absolute path here is
           # an application that only runs on a machine that already has Qt.
@@ -326,11 +319,11 @@ jobs:
 
             **Linux** — the AppImage; `chmod +x` and run it.
 
-            **Windows** — the zip; unpack and run `cines.exe`.
+            **Windows** — Extract the entire ZIP and run `cines.exe` from that folder.
+            The ZIP includes the Visual C++ runtime.
 
-            The macOS build is not signed with an Apple Developer ID. Homebrew
-            deals with that for you. If you open the disk image directly,
-            launch the application the first time with right-click → Open.
+            The macOS build requires macOS 12 or later and has no Apple Developer ID signature.
+            See [Apple's guidance for downloaded apps](https://support.apple.com/en-us/102445).
 
             Checksums are in `checksums.txt`.
 

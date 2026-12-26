@@ -15,9 +15,15 @@ if(NOT CINES_NUMERIC_VERSION)
   set(CINES_NUMERIC_VERSION "0.0.0")
 endif()
 
+# CMake initialises the deployment target during project(), sometimes to
+# an empty string. Set the default before it selects the compiler.
+if(CMAKE_HOST_APPLE AND NOT DEFINED ENV{MACOSX_DEPLOYMENT_TARGET})
+  set(CMAKE_OSX_DEPLOYMENT_TARGET "12.0" CACHE STRING "Minimum macOS version")
+endif()
+
 project(CINES
   VERSION ${CINES_NUMERIC_VERSION}
-  DESCRIPTION "CINES - a two player chess game"
+  DESCRIPTION "Offline chess with computer play, puzzles and game review"
   HOMEPAGE_URL "https://github.com/sanketsudake/CINES"
   LANGUAGES CXX)
 
@@ -26,10 +32,6 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
-
-if(APPLE AND NOT DEFINED CMAKE_OSX_DEPLOYMENT_TARGET)
-  set(CMAKE_OSX_DEPLOYMENT_TARGET "12.0" CACHE STRING "Minimum macOS version")
-endif()
 
 option(CINES_BUILD_TESTS "Build the test suite" ON)
 
