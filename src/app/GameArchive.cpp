@@ -22,7 +22,13 @@ QJsonObject encode(const SavedGame& record)
     for (const auto& played : record.game.history()) {
         moves.append(QString::fromStdString(played.move.toUci()));
     }
+    QString finish;
+    if (record.finish == chess::TerminalReason::Resignation)
+        finish = QStringLiteral("resignation");
+    if (record.finish == chess::TerminalReason::DrawAgreement)
+        finish = QStringLiteral("agreement");
     return {
+        {QStringLiteral("finish"), finish},
         {QStringLiteral("id"), record.id.toString()},
         {QStringLiteral("saved"), QDateTime::currentDateTimeUtc().toString(Qt::ISODate)},
         {QStringLiteral("result"), record.result},
@@ -47,6 +53,8 @@ chess::Outcome SavedGame::outcome() const
 {
     const auto player = game.sideToMove();
     auto reason = game.terminalReason();
+    if (reason == chess::TerminalReason::None && !game.canRedo())
+        reason = finish;
     if (reason == chess::TerminalReason::None && options.seconds > 0
         && remaining[static_cast<std::size_t>(player)] == 0)
         reason = chess::timeoutReason(game.position());
@@ -176,6 +184,20 @@ std::optional<SavedGame> GameArchive::decode(const QJsonObject& entry)
         return {};
     for (auto time : result.remaining) {
         if (time < 0 || time > 86400000LL + static_cast<qint64>(kMaxPlies) * opts.increment * 1000)
+            return {};
+    }
+    const auto finish = entry.value(QStringLiteral("finish"));
+    if (!finish.isUndefined() && !finish.isString())
+        return {};
+    if (!finish.toString().isEmpty()) {
+        if (result.study || result.game.canRedo() || result.game.isOver() || clockExpired(entry)
+            || opts.computer == result.game.sideToMove())
+            return {};
+        if (finish.toString() == QStringLiteral("resignation"))
+            result.finish = chess::TerminalReason::Resignation;
+        else if (finish.toString() == QStringLiteral("agreement") && !opts.computer)
+            result.finish = chess::TerminalReason::DrawAgreement;
+        else
             return {};
     }
     return result;

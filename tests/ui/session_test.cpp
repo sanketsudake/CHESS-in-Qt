@@ -1,5 +1,12 @@
 #include "GameArchive.hpp"
 #include "GameController.hpp"
+#include "NewGameDialog.hpp"
+
+#include <QApplication>
+#include <QComboBox>
+#include <QDialog>
+#include <QSpinBox>
+#include <QTimer>
 
 #include <QCoreApplication>
 #include <QJsonArray>
@@ -16,6 +23,118 @@ namespace {
 
 using chess::Color;
 using chess::Square;
+
+TEST(MatchFinish, ResignationStopsClocksAndSurvivesArchiveAndReview)
+{
+    GameController game;
+    MatchOptions options;
+    options.seconds = 60;
+    game.startMatch(options);
+    game.selectSquare(Square::E2);
+    ASSERT_TRUE(game.moveTo(Square::E4));
+    QSignalSpy finished(&game, &GameController::gameOver);
+    ASSERT_TRUE(game.resign());
+    EXPECT_FALSE(game.liveTimed());
+    EXPECT_FALSE(game.agreeDraw());
+    EXPECT_FALSE(game.resign());
+    EXPECT_EQ(finished.count(), 1);
+    EXPECT_EQ(game.outcome(), chess::Outcome::WhiteWins);
+    const auto saved = game.snapshot();
+    EXPECT_EQ(saved.outcome(), chess::Outcome::WhiteWins);
+    EXPECT_EQ(saved.finish, chess::TerminalReason::Resignation);
+    QTemporaryDir temp;
+    GameArchive archive(temp.filePath(QStringLiteral("games.json")));
+    ASSERT_TRUE(archive.save(saved));
+    auto entry = archive.entries().first();
+    const auto restored = GameArchive::decode(entry);
+    ASSERT_TRUE(restored);
+    GameController replay;
+    replay.restore(*restored);
+    EXPECT_TRUE(replay.isGameOver());
+    EXPECT_TRUE(replay.statusText().contains(QStringLiteral("resigned")));
+    EXPECT_EQ(replay.snapshot().remaining, saved.remaining);
+    EXPECT_TRUE(replay.pgn().trimmed().endsWith(QStringLiteral("1-0")));
+    replay.undo();
+    EXPECT_TRUE(replay.studying());
+    EXPECT_FALSE(replay.canResign());
+    EXPECT_TRUE(replay.pgn().trimmed().endsWith(QStringLiteral("1-0")));
+    replay.selectSquare(Square::D2);
+    ASSERT_TRUE(replay.moveTo(Square::D4));
+    EXPECT_TRUE(replay.pgn().trimmed().endsWith(QStringLiteral("*")));
+    entry.insert(QStringLiteral("finish"), QStringLiteral("other"));
+    EXPECT_FALSE(GameArchive::decode(entry));
+    replay.newGame();
+    EXPECT_TRUE(replay.canOfferDraw());
+}
+
+TEST(MatchFinish, DrawRequiresTwoPlayersAtTheEndOfALiveLine)
+{
+    GameController game;
+    MatchOptions options;
+    options.computer = Color::Black;
+    game.startMatch(options);
+    EXPECT_FALSE(game.canOfferDraw());
+    EXPECT_FALSE(game.agreeDraw());
+    ASSERT_TRUE(game.resign());
+    EXPECT_EQ(game.outcome(), chess::Outcome::BlackWins);
+    game.startMatch({});
+    game.selectSquare(Square::E2);
+    ASSERT_TRUE(game.moveTo(Square::E4));
+    game.undo();
+    EXPECT_FALSE(game.agreeDraw());
+    EXPECT_FALSE(game.resign());
+    game.redo();
+    ASSERT_TRUE(game.agreeDraw());
+    EXPECT_EQ(game.outcome(), chess::Outcome::Draw);
+    EXPECT_TRUE(game.pgn().trimmed().endsWith(QStringLiteral("1/2-1/2")));
+    GameController restored;
+    restored.restore(game.snapshot());
+    EXPECT_TRUE(restored.isGameOver());
+    EXPECT_EQ(restored.outcome(), chess::Outcome::Draw);
+}
+
+TEST(MatchFinish, AnExpiredClockTakesPriorityOverDrawAgreement)
+{
+    SavedGame saved;
+    saved.options.seconds = 1;
+    saved.remaining = {1, 1000};
+    GameController game;
+    game.restore(saved);
+    QTest::qSleep(15);
+    EXPECT_FALSE(game.agreeDraw());
+    EXPECT_EQ(game.outcome(), chess::Outcome::BlackWins);
+    EXPECT_EQ(game.snapshot().finish, chess::TerminalReason::None);
+}
+
+TEST(GameClock, CustomTimeIsBoundedAndRestoredEvenWhenMinutesMatchAPreset)
+{
+    MatchOptions options;
+    options.seconds = 180;
+    options.increment = 9;
+    QTimer::singleShot(0, [] {
+        auto* dialog = qobject_cast<QDialog*>(QApplication::activeModalWidget());
+        ASSERT_NE(dialog, nullptr);
+        QTimer::singleShot(1000, dialog, &QDialog::reject);
+        auto* mode = dialog->findChild<QComboBox*>(QStringLiteral("timeControl"));
+        auto* base = dialog->findChild<QSpinBox*>(QStringLiteral("clockMinutes"));
+        auto* seconds = dialog->findChild<QSpinBox*>(QStringLiteral("clockSeconds"));
+        auto* extra = dialog->findChild<QSpinBox*>(QStringLiteral("clockIncrement"));
+        ASSERT_TRUE(mode && base && seconds && extra);
+        EXPECT_EQ(mode->currentText(), QStringLiteral("Custom"));
+        EXPECT_EQ(base->value(), 3);
+        EXPECT_EQ(extra->value(), 9);
+        base->setValue(1440);
+        EXPECT_EQ(seconds->maximum(), 0);
+        base->setValue(0);
+        EXPECT_EQ(seconds->minimum(), 1);
+        seconds->setValue(45);
+        dialog->accept();
+    });
+    auto chosen = chooseMatch(nullptr, options);
+    ASSERT_TRUE(chosen);
+    EXPECT_EQ(chosen->seconds, 45);
+    EXPECT_EQ(chosen->increment, 9);
+}
 
 TEST(GameClock, DebitAndIncrementBelongToTheMover)
 {
