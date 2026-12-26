@@ -5,7 +5,6 @@
 
 #include <QLabel>
 #include <QPushButton>
-#include <QSettings>
 #include <QVBoxLayout>
 
 namespace cines {
@@ -63,8 +62,7 @@ void ReviewPanel::analyse(bool previous)
         compare = game.lastMove()->move;
         game.undo();
     } else {
-        options.stockfish
-            = QSettings().value(QStringLiteral("engine/stockfish"), Engine::installedStockfish()).toString();
+        options.stockfish = Engine::preferredStockfish();
     }
     note_->setText(tr("Thinking…"));
     note_->show();

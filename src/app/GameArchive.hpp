@@ -27,6 +27,8 @@ public:
     explicit GameArchive(QString path);
     [[nodiscard]] QList<QJsonObject> entries() const;
     bool save(const SavedGame& record);
+    static bool clockExpired(const QJsonObject& entry);
+    static chess::Outcome recordedOutcome(const QJsonObject& entry);
     static std::optional<SavedGame> decode(const QJsonObject& entry);
 
 private:

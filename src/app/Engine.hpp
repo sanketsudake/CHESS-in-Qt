@@ -39,6 +39,7 @@ public:
         std::optional<chess::Move> compare = std::nullopt);
     void cancel();
     static QString installedStockfish();
+    static QString preferredStockfish();
 
 signals:
     void ready(const cines::Suggestion& suggestion);

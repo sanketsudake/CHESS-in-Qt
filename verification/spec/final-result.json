@@ -1,0 +1,136 @@
+{
+  "version": 1,
+  "run_id": "cines-9003676",
+  "summary": "All nine v1.5.0 session regressions passed.",
+  "validation_limits": [
+    "The bounded opening model covers the first four findings. The others have direct Qt tests."
+  ],
+  "findings": [
+    {
+      "id": "bug1",
+      "title": "Stale game selection",
+      "status": "FIXED",
+      "source": "model-checking",
+      "cause": "A captured entry could overwrite a newer result.",
+      "trigger": "Accept the previous picker after a rematch.",
+      "consequence": "The ID and entry checks preserve the rematch and original result.",
+      "evidence": [
+        "summary.md",
+        "investigation.md",
+        "spec/bug-report.md"
+      ]
+    },
+    {
+      "id": "bug2",
+      "title": "Refund after Paste",
+      "status": "FIXED",
+      "source": "model-checking",
+      "cause": "Paste replaced the session without saving the running clock.",
+      "trigger": "Spend time, paste the position and resume.",
+      "consequence": "The snapshot includes the elapsed time.",
+      "evidence": [
+        "summary.md",
+        "investigation.md",
+        "spec/bug-report.md"
+      ]
+    },
+    {
+      "id": "bug3",
+      "title": "Review lost the result",
+      "status": "FIXED",
+      "source": "model-checking",
+      "cause": "Review removed the clock without preserving its result.",
+      "trigger": "Step back and forward after a flag fall.",
+      "consequence": "A result tag keeps the score until the line changes.",
+      "evidence": [
+        "summary.md",
+        "investigation.md",
+        "spec/bug-report.md"
+      ]
+    },
+    {
+      "id": "bug4",
+      "title": "Zero-move export rejected",
+      "status": "FIXED",
+      "source": "model-checking",
+      "cause": "Import required at least one move.",
+      "trigger": "Reopen a game lost on time before the first move.",
+      "consequence": "Finished movetext opens and an empty input still fails.",
+      "evidence": [
+        "summary.md",
+        "investigation.md",
+        "spec/bug-report.md"
+      ]
+    },
+    {
+      "id": "bug5",
+      "title": "Win for a bare king",
+      "status": "FIXED",
+      "source": "code-review",
+      "cause": "Every timeout counted as a loss.",
+      "trigger": "Run out of time against a lone king.",
+      "consequence": "The game and archive now record a draw.",
+      "evidence": [
+        "summary.md",
+        "investigation.md",
+        "harness/src/probes.cpp"
+      ]
+    },
+    {
+      "id": "bug6",
+      "title": "Promotion left a dead game live",
+      "status": "FIXED",
+      "source": "code-review",
+      "cause": "The bishop check assumed one bishop per player.",
+      "trigger": "Underpromote to another bishop on the same colour.",
+      "consequence": "The game ends immediately in a draw.",
+      "evidence": [
+        "summary.md",
+        "investigation.md",
+        "harness/src/probes.cpp"
+      ]
+    },
+    {
+      "id": "bug7",
+      "title": "Move during flip",
+      "status": "FIXED",
+      "source": "code-review",
+      "cause": "A pending press survived the board rotation.",
+      "trigger": "Flip before crossing the drag threshold.",
+      "consequence": "Rotation clears pending input and the release plays no move.",
+      "evidence": [
+        "summary.md",
+        "investigation.md",
+        "harness/src/probes.cpp"
+      ]
+    },
+    {
+      "id": "bug8",
+      "title": "False capture",
+      "status": "FIXED",
+      "source": "code-review",
+      "cause": "The tray inferred captures from material differences.",
+      "trigger": "Promote without capturing.",
+      "consequence": "The tray uses the actual captured pieces up to the cursor.",
+      "evidence": [
+        "summary.md",
+        "investigation.md",
+        "harness/src/probes.cpp"
+      ]
+    },
+    {
+      "id": "bug9",
+      "title": "Lost engine on resume",
+      "status": "FIXED",
+      "source": "code-review",
+      "cause": "Archive loading only searched standard directories.",
+      "trigger": "Resume a game with a manually selected Stockfish.",
+      "consequence": "Resume validates the local preference and retains the selected engine.",
+      "evidence": [
+        "summary.md",
+        "investigation.md",
+        "harness/src/probes.cpp"
+      ]
+    }
+  ]
+}

@@ -16,6 +16,33 @@ namespace {
 
 using chess::Square;
 
+TEST(BoardView, FlipCancelsPressesBeforeAndAfterDragThreshold)
+{
+    GameController game;
+    ASSERT_TRUE(game.setPositionFromFen(QStringLiteral("4k3/8/8/8/3Q4/8/8/4K3 w - - 0 1")));
+    BoardScene scene(game);
+    BoardView view(game, scene);
+    view.resize(500, 500);
+    view.show();
+    for (const bool lift : {false, true}) {
+        const auto start = view.mapFromScene(geometry::squareCentre(Square::D4, scene.isFlipped()));
+        const auto finish = start + QPoint(5, 0);
+        QTest::mousePress(view.viewport(), Qt::LeftButton, Qt::NoModifier, start);
+        if (lift)
+            QTest::mouseMove(view.viewport(), finish);
+        scene.setFlipped(!scene.isFlipped());
+        QTest::mouseMove(view.viewport(), finish);
+        QTest::mouseRelease(view.viewport(), Qt::LeftButton, Qt::NoModifier, finish);
+        EXPECT_EQ(game.currentPly(), 0U);
+        EXPECT_FALSE(scene.hasLiftedPiece());
+    }
+    const auto start = view.mapFromScene(geometry::squareCentre(Square::D4, false));
+    QTest::mousePress(view.viewport(), Qt::RightButton, Qt::NoModifier, start);
+    scene.setFlipped(true);
+    QTest::mouseRelease(view.viewport(), Qt::RightButton, Qt::NoModifier, start);
+    EXPECT_EQ(view.markCount(), 0);
+}
+
 TEST(BoardMarks, MarksToggleAndTrackBoardOrientationWithoutMovingPieces)
 {
     GameController game;

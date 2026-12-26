@@ -24,6 +24,7 @@ struct Tags {
 };
 
 // The result token: "1-0", "0-1", "1/2-1/2", or "*" for a game still going.
+[[nodiscard]] std::string resultToken(Outcome outcome);
 [[nodiscard]] std::string resultToken(const Game& game);
 
 // The whole game as PGN: the seven tag pairs, a blank line, then the movetext

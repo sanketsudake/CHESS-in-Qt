@@ -112,39 +112,42 @@ bool isInCheck(const Position& position)
     return isInCheck(position, position.sideToMove);
 }
 
+namespace {
+// Material can rule out mate even if the other player still has pieces.
+// This does not try to solve positions with permanently blocked pawns.
+bool canMateByMaterial(const Material& attacker, const Material& defender)
+{
+    if (attacker.total() != attacker.minors()) {
+        return true; // Pawn, rook or queen.
+    }
+    if (attacker.of(PieceType::Knight) > 0) {
+        // Even two knights can mate with help. A lone knight needs a
+        // defender that can block its own king without breaking the check.
+        return attacker.minors() > 1 || defender.total() != defender.of(PieceType::Queen);
+    }
+    if (attacker.of(PieceType::Bishop) == 0) {
+        return false; // Bare king.
+    }
+    // Promotions can leave any number of bishops on one colour. A pawn
+    // could promote, and a knight or opposite-colour bishop can block flight.
+    const bool light = attacker.lightSquareBishops + defender.lightSquareBishops > 0;
+    const bool dark = attacker.darkSquareBishops + defender.darkSquareBishops > 0;
+    return (light && dark) || defender.of(PieceType::Pawn) > 0 || defender.of(PieceType::Knight) > 0;
+}
+} // namespace
+
 bool hasInsufficientMaterial(const Position& position)
 {
-    const Material white = countMaterial(position.board, Color::White);
-    const Material black = countMaterial(position.board, Color::Black);
+    const auto white = countMaterial(position.board, Color::White);
+    const auto black = countMaterial(position.board, Color::Black);
+    return !canMateByMaterial(white, black) && !canMateByMaterial(black, white);
+}
 
-    // A pawn, rook or queen can force mate on its own, so the position is
-    // still playable whatever else is on the board.
-    const auto canMateAlone = [](const Material& side) {
-        return side.of(PieceType::Pawn) > 0 || side.of(PieceType::Rook) > 0 || side.of(PieceType::Queen) > 0;
-    };
-    if (canMateAlone(white) || canMateAlone(black)) {
-        return false;
-    }
-
-    const int minors = white.minors() + black.minors();
-
-    // King against king, and king with one minor piece against king. Neither
-    // can be forced to mate.
-    if (minors <= 1) {
-        return true;
-    }
-
-    // King and bishop against king and bishop, both bishops on the same colour
-    // of square: they can never attack the same squares, so mate is impossible.
-    if (minors == 2 && white.of(PieceType::Bishop) == 1 && black.of(PieceType::Bishop) == 1) {
-        const bool bothLight = white.lightSquareBishops == 1 && black.lightSquareBishops == 1;
-        const bool bothDark = white.darkSquareBishops == 1 && black.darkSquareBishops == 1;
-        return bothLight || bothDark;
-    }
-
-    // Two knights against a lone king cannot force mate, but mate is still
-    // reachable if the defender helps, so it is not a dead position.
-    return false;
+TerminalReason timeoutReason(const Position& position)
+{
+    const auto opponent = countMaterial(position.board, opposite(position.sideToMove));
+    const auto flagged = countMaterial(position.board, position.sideToMove);
+    return canMateByMaterial(opponent, flagged) ? TerminalReason::TimeForfeit : TerminalReason::TimeoutDraw;
 }
 
 TerminalReason terminalReason(const Position& position)
@@ -236,6 +239,7 @@ Outcome outcomeFor(TerminalReason reason, Color sideToMove)
     case TerminalReason::TimeForfeit:
     case TerminalReason::Checkmate:
         return sideToMove == Color::White ? Outcome::BlackWins : Outcome::WhiteWins;
+    case TerminalReason::TimeoutDraw:
     case TerminalReason::Stalemate:
     case TerminalReason::FiftyMoveRule:
     case TerminalReason::ThreefoldRepetition:

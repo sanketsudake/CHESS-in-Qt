@@ -48,7 +48,7 @@ chess::Outcome SavedGame::outcome() const
     auto reason = game.terminalReason();
     if (reason == chess::TerminalReason::None && options.seconds > 0
         && remaining[static_cast<std::size_t>(player)] == 0)
-        reason = chess::TerminalReason::TimeForfeit;
+        reason = chess::timeoutReason(game.position());
     return chess::outcomeFor(reason, player);
 }
 
@@ -91,6 +91,24 @@ bool GameArchive::save(const SavedGame& record)
     return file.open(QIODevice::WriteOnly) && file.write(bytes) == bytes.size() && file.commit();
 }
 
+bool GameArchive::clockExpired(const QJsonObject& entry)
+{
+    return entry.value(QStringLiteral("seconds")).toInt() > 0
+        && (entry.value(QStringLiteral("white")).toInteger(-1) == 0
+            || entry.value(QStringLiteral("black")).toInteger(-1) == 0);
+}
+
+chess::Outcome GameArchive::recordedOutcome(const QJsonObject& entry)
+{
+    // Before v1.5 the archive had only a translated result. v1.5.0
+    // stored a win on every flag fall, even for a bare king.
+    const auto outcome = entry.value(QStringLiteral("outcome")).toInt(-1);
+    if (outcome >= 0 && outcome <= static_cast<int>(chess::Outcome::Draw) && !clockExpired(entry))
+        return static_cast<chess::Outcome>(outcome);
+    const auto saved = decode(entry);
+    return saved ? saved->outcome() : chess::Outcome::Ongoing;
+}
+
 std::optional<SavedGame> GameArchive::decode(const QJsonObject& entry)
 {
     SavedGame result;
@@ -121,8 +139,8 @@ std::optional<SavedGame> GameArchive::decode(const QJsonObject& entry)
     if (side >= 0)
         opts.computer = static_cast<chess::Color>(side);
     opts.level = static_cast<Level>(level);
-    if (entry.value(QStringLiteral("stockfish")).toBool())
-        opts.stockfish = Engine::installedStockfish();
+    if (opts.computer && entry.value(QStringLiteral("stockfish")).toBool())
+        opts.stockfish = Engine::preferredStockfish();
     opts.seconds = entry.value(QStringLiteral("seconds")).toInt();
     opts.increment = entry.value(QStringLiteral("increment")).toInt();
     result.remaining = {entry.value(QStringLiteral("white")).toInteger(-1),

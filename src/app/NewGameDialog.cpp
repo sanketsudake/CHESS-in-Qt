@@ -4,7 +4,6 @@
 #include <QDialog>
 #include <QDialogButtonBox>
 #include <QFileDialog>
-#include <QFileInfo>
 #include <QFormLayout>
 #include <QLabel>
 #include <QPushButton>
@@ -54,8 +53,8 @@ std::optional<MatchOptions> chooseMatch(QWidget* parent, const MatchOptions& cur
     auto* engine = new QComboBox;
     engine->addItem(QObject::tr("Built-in"));
     const QString key = QStringLiteral("engine/stockfish");
-    const QString path = QSettings().value(key, Engine::installedStockfish()).toString();
-    if (!path.isEmpty() && QFileInfo(path).isExecutable()) {
+    const QString path = Engine::preferredStockfish();
+    if (!path.isEmpty()) {
         engine->addItem(QStringLiteral("Stockfish"), path);
         engine->setCurrentIndex(current.computer && current.stockfish.isEmpty() ? 0 : 1);
         engine->setToolTip(path);

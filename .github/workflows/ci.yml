@@ -91,6 +91,7 @@ jobs:
           # upgrade cliff. Pinned rather than floating, so a new Qt release
           # cannot turn a green branch red on its own.
           - name: Linux (Qt 6.9)
+            verification: 'ON'
             os: ubuntu-24.04
             qt: '6.9.3'
     steps:
@@ -127,7 +128,7 @@ jobs:
             libxcb-randr0 libxcb-render-util0 libxcb-shape0 libxcb-xinerama0
 
       - name: Configure
-        run: cmake --preset ci
+        run: cmake --preset ci -DCINES_BUILD_VERIFICATION=${{ matrix.verification || 'OFF' }}
 
       # The ci preset sets CINES_WERROR, so any new warning fails here.
       - name: Build
@@ -137,6 +138,16 @@ jobs:
       # the same way here as they do on a developer's machine.
       - name: Test
         run: ctest --preset ci
+
+      - name: Check session regressions offscreen
+        if: matrix.verification == 'ON'
+        env:
+          CINES_TRACE_BINARY: build/ci/src/app/cines_trace
+          CINES_TEST_ENGINE: ${{ runner.temp }}/custom-stockfish
+        run: |
+          sudo apt-get install -y --no-install-recommends stockfish
+          ln -s /usr/games/stockfish "$CINES_TEST_ENGINE"
+          python3 verification/repro/test_bugs.py
 
   # Square::None is -1, and it is a legitimate return from makeSquare,
   # Board::kingSquare and Position::enPassantTarget. Subscripting a 64-entry

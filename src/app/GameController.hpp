@@ -34,7 +34,7 @@ public:
     [[nodiscard]] const chess::Position& position() const { return game_.position(); }
 
     // The position the game began from, which is not always the usual one.
-    // The move list numbers from it and the captured tray counts against it.
+    // The move list numbers from it.
     [[nodiscard]] const chess::Position& startPosition() const { return game_.startPosition(); }
     [[nodiscard]] chess::Color sideToMove() const { return game_.sideToMove(); }
     [[nodiscard]] const std::vector<chess::PlayedMove>& history() const { return game_.history(); }
@@ -73,6 +73,7 @@ public:
 
     [[nodiscard]] const chess::Game& game() const { return game_; }
     [[nodiscard]] bool studying() const { return study_; }
+    [[nodiscard]] QUuid gameId() const { return gameId_; }
     [[nodiscard]] SavedGame snapshot() const;
     void restore(const SavedGame& saved);
     [[nodiscard]] bool liveTimed() const { return options_.seconds > 0 && !isGameOver(); }

@@ -44,7 +44,7 @@ private slots:
 private:
     void openPgn();
     void savePgn();
-    void saveGame();
+    bool saveGame();
     void openHistory();
     void chooseNewGame();
     void buildMenus();

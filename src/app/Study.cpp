@@ -102,7 +102,10 @@ std::optional<SavedGame> readPgn(const QString& text, QString& error)
                     .arg(study.game.currentPly() + 1));
         }
     }
-    if (study.game.history().empty())
+    // A flag can fall before the first move. Require a finished movetext
+    // result so empty, header-only and unfinished records stay invalid.
+    if (study.game.history().empty()
+        && (!ended || study.headers.value(QStringLiteral("Result")).toString() == QStringLiteral("*")))
         return reject(QObject::tr("No moves found."));
     study.game.goToPly(0);
     study.study = true;

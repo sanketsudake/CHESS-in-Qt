@@ -3,9 +3,11 @@
 #include "chess/Fen.hpp"
 
 #include <QElapsedTimer>
+#include <QFileInfo>
 #include <QFutureWatcher>
 #include <QProcess>
 #include <QRandomGenerator>
+#include <QSettings>
 #include <QStandardPaths>
 #include <QtConcurrentRun>
 
@@ -150,6 +152,15 @@ QString Engine::installedStockfish()
                 QStringLiteral("/usr/games")});
     }
     return binary;
+}
+
+QString Engine::preferredStockfish()
+{
+    const auto path = QSettings().value(QStringLiteral("engine/stockfish")).toString();
+    const QFileInfo file(path);
+    if (file.isAbsolute() && file.isFile() && file.isExecutable())
+        return path;
+    return installedStockfish();
 }
 
 Engine::~Engine()

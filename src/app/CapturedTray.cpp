@@ -83,15 +83,17 @@ void CapturedTray::recalculate()
 
     const chess::Color victim = chess::opposite(side_);
 
-    // Three passes over the board, not one per piece type. What this side has
-    // taken is what the other has lost since the game began, which is why a
-    // custom starting position needs no special case.
-    const chess::Material started = chess::countMaterial(controller_.startPosition().board, victim);
+    chess::Material taken;
+    for (std::size_t ply = 0; ply < controller_.currentPly(); ++ply) {
+        const auto piece = controller_.history()[ply].captured;
+        if (!piece.isEmpty() && piece.color == victim)
+            ++taken.counts[static_cast<std::size_t>(piece.type)];
+    }
     const chess::Material remains = chess::countMaterial(controller_.position().board, victim);
     const chess::Material mine = chess::countMaterial(controller_.position().board, side_);
 
     for (const chess::PieceType type : kByDescendingValue) {
-        const int lost = started.of(type) - remains.of(type);
+        const int lost = taken.of(type);
         for (int i = 0; i < lost; ++i) {
             captured_.append(type);
         }

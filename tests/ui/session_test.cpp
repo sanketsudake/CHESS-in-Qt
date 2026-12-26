@@ -1,7 +1,10 @@
 #include "GameArchive.hpp"
 #include "GameController.hpp"
 
+#include <QCoreApplication>
 #include <QJsonArray>
+#include <QJsonDocument>
+#include <QSettings>
 #include <QSignalSpy>
 #include <QTemporaryDir>
 
@@ -52,6 +55,58 @@ TEST(GameClock, FlagFallStopsPlayAndSetsPgnResult)
     EXPECT_FALSE(game.moveTo(Square::E4));
     game.newGame();
     EXPECT_FALSE(game.isGameOver());
+}
+
+TEST(GameClock, BareKingCannotWinOnTime)
+{
+    GameController game;
+    ASSERT_TRUE(game.setPositionFromFen(QStringLiteral("4k3/8/8/8/8/8/8/R3K3 w - - 0 1")));
+    auto state = game.snapshot();
+    state.options.seconds = 60;
+    state.remaining = {80, 60000};
+    QSignalSpy end(&game, &GameController::gameOver);
+    game.restore(state);
+    ASSERT_TRUE(end.wait(2000));
+    EXPECT_EQ(end.first().first().value<chess::Outcome>(), chess::Outcome::Draw);
+    EXPECT_EQ(game.outcome(), chess::Outcome::Draw);
+    EXPECT_TRUE(game.statusText().contains(QStringLiteral("draw")));
+    EXPECT_TRUE(game.pgn().contains(QStringLiteral("[Result \"1/2-1/2\"]")));
+    EXPECT_EQ(game.snapshot().outcome(), chess::Outcome::Draw);
+    GameController reopened;
+    reopened.restore(game.snapshot());
+    EXPECT_EQ(reopened.outcome(), chess::Outcome::Draw);
+}
+
+TEST(GameArchive, ResumeUsesOnlyTheLocalEnginePreference)
+{
+    QTemporaryDir temp;
+    GameArchive archive(temp.filePath(QStringLiteral("games.json")));
+    SavedGame game;
+    game.options.computer = Color::Black;
+    game.options.stockfish = QStringLiteral("/old/location/stockfish");
+    ASSERT_TRUE(archive.save(game));
+    auto entry = archive.entries().first();
+    EXPECT_TRUE(entry.value(QStringLiteral("stockfish")).isBool());
+    EXPECT_FALSE(QJsonDocument(entry).toJson().contains(game.options.stockfish.toUtf8()));
+    entry.insert(QStringLiteral("enginePath"), QStringLiteral("/untrusted/stockfish"));
+
+    // Decode only. The test binary is an executable in a nonstandard location.
+    const auto local = QCoreApplication::applicationFilePath();
+    const auto key = QStringLiteral("engine/stockfish");
+    QSettings settings;
+    settings.setValue(key, local);
+    auto resumed = GameArchive::decode(entry);
+    ASSERT_TRUE(resumed);
+    EXPECT_EQ(resumed->options.stockfish, local);
+    settings.setValue(key, temp.path());
+    resumed = GameArchive::decode(entry);
+    ASSERT_TRUE(resumed);
+    EXPECT_EQ(resumed->options.stockfish, Engine::installedStockfish());
+    settings.remove(key);
+    entry.insert(QStringLiteral("stockfish"), local);
+    resumed = GameArchive::decode(entry);
+    ASSERT_TRUE(resumed);
+    EXPECT_TRUE(resumed->options.stockfish.isEmpty());
 }
 
 TEST(GameArchive, AtomicSaveRetainsMovesAndHistoryCursor)

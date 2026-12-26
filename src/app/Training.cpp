@@ -8,6 +8,7 @@
 
 #include <QComboBox>
 #include <QDialog>
+#include <QJsonArray>
 #include <QLabel>
 #include <QMessageBox>
 #include <QPushButton>
@@ -67,26 +68,22 @@ Record statistics(const QList<QJsonObject>& games)
         if (entry.value(QStringLiteral("study")).toBool()
             || entry.value(QStringLiteral("result")).toString().isEmpty())
             continue;
+        // A pasted terminal position has no played moves. A timed game
+        // can legitimately end before White moves.
+        const bool timed = entry.value(QStringLiteral("seconds")).toInt() > 0;
+        if (!timed && entry.value(QStringLiteral("moves")).toArray().isEmpty())
+            continue;
         const int side = entry.value(QStringLiteral("computer")).toInt(-1);
         if (side < 0) {
             ++record.localGames;
             continue;
         }
-        // Games saved before v1.5 contain only a translated status message.
-        // Recover their result from moves and clocks instead of parsing display text.
-        int outcome = entry.value(QStringLiteral("outcome")).toInt(-1);
-        if (outcome < 0) {
-            const auto saved = GameArchive::decode(entry);
-            if (!saved)
-                continue;
-            outcome = static_cast<int>(saved->outcome());
-        }
-        if (outcome == static_cast<int>(chess::Outcome::Draw))
+        const auto outcome = GameArchive::recordedOutcome(entry);
+        if (outcome == chess::Outcome::Draw)
             ++record.draws;
-        else if (outcome == static_cast<int>(chess::Outcome::WhiteWins)
-            || outcome == static_cast<int>(chess::Outcome::BlackWins)) {
-            const bool computerWon = (side == static_cast<int>(chess::Color::White))
-                == (outcome == static_cast<int>(chess::Outcome::WhiteWins));
+        else if (outcome == chess::Outcome::WhiteWins || outcome == chess::Outcome::BlackWins) {
+            const bool computerWon
+                = (side == static_cast<int>(chess::Color::White)) == (outcome == chess::Outcome::WhiteWins);
             if (computerWon)
                 ++record.losses;
             else
