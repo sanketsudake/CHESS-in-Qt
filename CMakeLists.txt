@@ -38,6 +38,7 @@ option(CINES_BUILD_TESTS "Build the test suite" ON)
 # The rules library needs no Qt, so the jobs that only exercise it -- coverage
 # and the sanitizers -- can skip installing Qt entirely and stay fast.
 option(CINES_BUILD_APP "Build the Qt application" ON)
+option(CINES_BUILD_MULTIPLAYER "Build experimental private rooms and the server" OFF)
 option(CINES_SLOW_TESTS "Include the deep perft levels (minutes, not seconds)" OFF)
 option(CINES_WERROR "Treat compiler warnings as errors" OFF)
 
@@ -53,6 +54,12 @@ else()
 endif()
 
 add_subdirectory(src/core)
+
+if(CINES_BUILD_MULTIPLAYER)
+  find_package(Qt6 6.8 REQUIRED COMPONENTS Core Network Sql WebSockets)
+  find_package(OpenSSL 3 REQUIRED COMPONENTS Crypto)
+  add_subdirectory(src/net)
+endif()
 
 if(CINES_BUILD_APP)
   add_subdirectory(src/app)

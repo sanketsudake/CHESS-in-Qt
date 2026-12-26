@@ -64,3 +64,10 @@ if(CINES_BUILD_APP)
     PROPERTIES LABELS ui
     DISCOVERY_TIMEOUT 30)
 endif()
+
+if(CINES_BUILD_MULTIPLAYER)
+  find_package(Qt6 6.8 REQUIRED COMPONENTS Test)
+  add_executable(network_test net/main.cpp net/room_test.cpp)
+  target_link_libraries(network_test PRIVATE cines_network cines_warnings Qt6::Test GTest::gtest)
+  gtest_discover_tests(network_test PROPERTIES LABELS multiplayer DISCOVERY_TIMEOUT 30)
+endif()
