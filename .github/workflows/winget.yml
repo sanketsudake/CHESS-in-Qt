@@ -69,7 +69,9 @@ jobs:
                 if (!$game.WaitForExit(10000)) { throw "CINES did not exit" }
               }
             }
-            winget uninstall --manifest "$env:MANIFEST" --disable-interactivity
+            # A locally installed portable package is registered under its
+            # product code even before the community index lists the ID.
+            winget uninstall --product-code SanketSudake.CINES__DefaultSource --disable-interactivity
             if (Test-Path $exe) { throw "WinGet did not remove CINES" }
           } finally {
             winget settings --disable LocalManifestFiles
