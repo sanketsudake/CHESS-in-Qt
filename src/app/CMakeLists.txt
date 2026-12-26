@@ -129,3 +129,13 @@ else()
   install(FILES "${CMAKE_SOURCE_DIR}/packaging/cines.png"
     DESTINATION ${CMAKE_INSTALL_DATAROOTDIR}/icons/hicolor/256x256/apps)
 endif()
+
+# The opt-in Specular harness drives the same Qt widgets as the application.
+option(CINES_BUILD_VERIFICATION "Build the offscreen session trace harness" OFF)
+if(CINES_BUILD_VERIFICATION)
+  find_package(Qt6 6.8 REQUIRED COMPONENTS Test)
+  add_executable(cines_trace
+    "${CMAKE_SOURCE_DIR}/verification/harness/src/sessions.cpp"
+    "${CMAKE_SOURCE_DIR}/verification/harness/src/probes.cpp")
+  target_link_libraries(cines_trace PRIVATE cines_app Qt6::Test cines_warnings)
+endif()
