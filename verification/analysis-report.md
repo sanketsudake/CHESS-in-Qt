@@ -1,6 +1,16 @@
 # Source review
 
-## Incremental assessment
+## Follow-up on PR 20
+
+Changes since 44d3134 require a model change (MODEL_CHANGE_REQUIRED).
+GameController::playBoardMove handles an identical move as navigation.
+GameController::snapshot can save a timeout inside the paste action before the timer callback.
+The new Replay and PasteAtExpiry actions capture these ordered GUI operations.
+Trace validation now also compares the count of completed games at each step.
+The existing model assumes successful writes and excludes engine settings, arbitrary endgames and old files.
+The [additional cases](summary.md) exercise those boundaries directly.
+
+## Incremental assessment for PR 20
 
 The comparison from 3b8a0fb to 9003676 requires a model change (MODEL_CHANGE_REQUIRED).
 MainWindow checks the active ID and the selected record again after the nested dialog.

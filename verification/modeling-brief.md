@@ -16,8 +16,10 @@ This study excludes search internals.
   Also select the current game before a timeout.
 - **Clock** — Spend time, paste the current position and resume.
   Compare the save path taken by New game.
+  Also paste at the deadline before the timer callback and check that the expired game counts once.
 - **Review** — Let Black flag after e4, navigate back, then forward.
   Export the full line without editing it.
+  Compare stepping forward with playing the same e4 again by hand.
   In a second run, replace e4 with d4 and check that the timeout no longer applies.
 - **Import** — Let White flag before moving and reopen the export.
 

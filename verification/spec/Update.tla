@@ -3,9 +3,10 @@ EXTENDS MC
 
 \* base!Accept and Paste correspond to MainWindow::openHistory and
 \* pasteFenFromClipboard. Review and Edit call GameController::beginReview
-\* and announceMove. Timeout exposes Study.cpp readPgn through Reopens.
+\* and announceMove. Replay uses playBoardMove. PasteAtExpiry reads the
+\* snapshot before a tick. Timeout exposes Study.cpp readPgn through Reopens.
 AffectedActions ==
-    \E a \in {"Accept","Paste","Review","Edit","Timeout"} : MCStep(a)
+    \E a \in {"Accept","Paste","Review","Edit","Timeout","Replay","PasteAtExpiry"} : MCStep(a)
 
 \* base!Play, Spend, Open, Rematch, New and Forward set up or observe
 \* the changed paths. These are the remaining bounded GUI actions.

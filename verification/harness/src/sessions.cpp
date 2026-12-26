@@ -129,10 +129,22 @@ void session(const QString& scenario, MainWindow& window, GameController& game, 
     options.seconds = qEnvironmentVariableIsSet("CINES_FULL_MINUTE") ? 60 : 3;
     game.startMatch(options);
     Recorder trace(game, archive);
+    if (scenario == QStringLiteral("deadline")) {
+        // Freeze event delivery, not the elapsed clock. Paste in the gap
+        // after expiry but before the timer callback can publish the result.
+        QApplication::clipboard()->setText(game.fen());
+        QTest::qSleep(options.seconds * 1000 + 20);
+        if (game.isGameOver() || game.snapshot().remaining[0] != 0)
+            qFatal("Missed pre-tick expiry");
+        trigger(window, QStringLiteral("&Paste Position (FEN)"));
+        trace.record("PasteAtExpiry");
+        return;
+    }
     const bool history = scenario == QStringLiteral("history");
+    const bool replay = scenario == QStringLiteral("replay");
     const bool editing = scenario == QStringLiteral("edit");
     const bool switching = scenario == QStringLiteral("clock") || scenario == QStringLiteral("control");
-    if (scenario == QStringLiteral("review") || editing || switching) {
+    if (scenario == QStringLiteral("review") || editing || replay || switching) {
         game.selectSquare(chess::Square::E2);
         if (!game.moveTo(chess::Square::E4))
             qFatal("e4 rejected");
@@ -193,14 +205,14 @@ void session(const QString& scenario, MainWindow& window, GameController& game, 
         while (!expired)
             QTest::qWait(25);
         poll.stop();
-        if (scenario == QStringLiteral("review") || editing) {
+        if (scenario == QStringLiteral("review") || editing || replay) {
             trigger(window, QStringLiteral("Previous position"));
             trace.record("Review");
-            if (editing) {
-                game.selectSquare(chess::Square::D2);
-                if (!game.moveTo(chess::Square::D4))
-                    qFatal("d4 rejected");
-                trace.record("Edit");
+            if (editing || replay) {
+                game.selectSquare(replay ? chess::Square::E2 : chess::Square::D2);
+                if (!game.moveTo(replay ? chess::Square::E4 : chess::Square::D4))
+                    qFatal("Review move rejected");
+                trace.record(replay ? "Replay" : "Edit");
                 return;
             }
             trigger(window, QStringLiteral("Next position"));
@@ -240,7 +252,7 @@ int main(int argc, char** argv)
     const auto name = QString::fromLocal8Bit(argv[1]);
     if (QStringList{QStringLiteral("history"), QStringLiteral("clock"), QStringLiteral("control"),
             QStringLiteral("review"), QStringLiteral("import"), QStringLiteral("edit"),
-            QStringLiteral("same")}
+            QStringLiteral("same"), QStringLiteral("deadline"), QStringLiteral("replay")}
             .contains(name)) {
         session(name, window, *game, archive);
         return 0;
