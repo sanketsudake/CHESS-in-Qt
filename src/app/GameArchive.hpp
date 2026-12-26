@@ -18,6 +18,8 @@ struct SavedGame {
     QJsonObject headers;
 
     [[nodiscard]] chess::Outcome outcome() const;
+    // Only for reading recorded moves. A live game still ends at the draw.
+    [[nodiscard]] bool canReplayMove() const;
 };
 
 // Archive records contain moves, never a program path. Loading a record

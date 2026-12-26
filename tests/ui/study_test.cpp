@@ -123,6 +123,30 @@ TEST(Study, ReplayingTheSamePromotionKeepsTheLineUntilTheChoiceChanges)
     EXPECT_TRUE(game.pgn().trimmed().endsWith(QStringLiteral("a8=R+ *")));
 }
 
+TEST(Study, CanReviewAnOlderContinuationAfterBishopUnderpromotion)
+{
+    const auto setup = QStringLiteral("[SetUp \"1\"]\n[FEN \"4k3/P7/8/8/8/8/8/3BK3 w - - 0 1\"]\n\n");
+    QString error;
+    const auto old = readPgn(setup + QStringLiteral("1. a8=B Ke7 *"), error);
+    ASSERT_TRUE(old) << error.toStdString();
+    GameController game;
+    game.restore(*old);
+    game.redo();
+    EXPECT_TRUE(game.isGameOver());
+    EXPECT_TRUE(game.canRedo());
+    game.selectSquare(chess::Square::E8);
+    EXPECT_FALSE(game.moveTo(chess::Square::E7));
+    game.redo();
+    EXPECT_EQ(game.currentPly(), 2U);
+    EXPECT_EQ(game.outcome(), chess::Outcome::Draw);
+    EXPECT_TRUE(game.pgn().contains(QStringLiteral("1. a8=B Ke7 1/2-1/2")));
+    EXPECT_TRUE(readPgn(game.pgn(), error));
+
+    EXPECT_FALSE(readPgn(setup + QStringLiteral("1. a8=B Ke5 *"), error));
+    EXPECT_FALSE(readPgn(QStringLiteral("[FEN \"4k3/8/8/8/8/8/8/4K3 w - - 0 1\"]\n1. Ke2 *"), error));
+    EXPECT_FALSE(readPgn(QStringLiteral("1. f3 e5 2. g4 Qh4# 3. Kf2 *"), error));
+}
+
 TEST(Study, HighlightsAMissedMate)
 {
     chess::Game game;

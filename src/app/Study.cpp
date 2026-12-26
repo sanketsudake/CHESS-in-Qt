@@ -95,7 +95,7 @@ std::optional<SavedGame> readPgn(const QString& text, QString& error)
             study.headers.insert(QStringLiteral("Result"), token);
             continue;
         }
-        if (token.size() > 32 || study.game.currentPly() >= 4096 || study.game.isOver()
+        if (token.size() > 32 || study.game.currentPly() >= 4096 || !study.canReplayMove()
             || !study.game.playSan(token.toStdString())) {
             return reject(QObject::tr("Cannot play %1 at ply %2.")
                     .arg(token.left(32))
