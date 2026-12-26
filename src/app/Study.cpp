@@ -2,13 +2,18 @@
 
 #include "chess/Fen.hpp"
 
+#include <QFile>
+#include <QHash>
+#include <QJsonArray>
 #include <QRegularExpression>
 
 namespace cines {
 
-std::optional<SavedGame> readPgn(const QString& text, QString& error)
+std::optional<SavedGame> readPgn(const QString& text, QString& error, std::vector<StudyLine>* lines)
 {
     error.clear();
+    if (lines)
+        lines->clear();
     auto reject = [&error](const QString& reason) -> std::optional<SavedGame> {
         error = reason;
         return {};
@@ -51,57 +56,118 @@ std::optional<SavedGame> readPgn(const QString& text, QString& error)
         return reject(QObject::tr("Missing starting position."));
     }
 
-    int variation = 0;
-    bool comment = false;
-    bool lineComment = false;
-    QString moves;
-    for (const QChar c : body) {
-        if (lineComment) {
-            if (c == QChar(u'\n'))
-                lineComment = false;
-        } else if (comment) {
-            if (c == QChar(u'}'))
-                comment = false;
-        } else if (c == QChar(u'{') || c == QChar(u';')) {
-            comment = c == QChar(u'{');
-            lineComment = !comment;
-            moves += QChar(u' ');
-        } else if (c == QChar(u'(')) {
-            ++variation;
-            moves += QChar(u' ');
-        } else if (c == QChar(u')')) {
-            if (--variation < 0)
-                return reject(QObject::tr("Unexpected end of variation."));
-        } else if (variation == 0) {
-            moves += c;
-        }
-    }
-    if (comment || variation != 0)
-        return reject(QObject::tr("Unclosed comment or variation."));
-    static const QRegularExpression number(QStringLiteral(R"(^\d+\.{1,3})"));
-    static const QRegularExpression annotation(QStringLiteral(R"(\$\d+)"));
+    // Keep the text of each side line with the move it replaces. Each
+    // branch has its own position, so even deeply nested SAN is checked.
+    static const QRegularExpression lex(
+        QStringLiteral(R"(\{[^}]*\}|;[^\n]*|\$\d+|\d+\.{1,3}|[^\s(){};$]+|[(){}$])"));
     static const QStringList results{
         QStringLiteral("*"), QStringLiteral("1-0"), QStringLiteral("0-1"), QStringLiteral("1/2-1/2")};
+    struct Branch {
+        SavedGame record;
+        QStringList text;
+        chess::Position before;
+        std::size_t index = 0;
+    };
+    std::vector<Branch> stack(1);
+    stack.front().record = std::move(study);
+    QStringList notes{QString()};
+    auto annotate = [&notes](const QString& value) {
+        if (!notes.last().isEmpty())
+            notes.last() += QChar(u' ');
+        notes.last() += value;
+    };
     bool ended = false;
-    moves.replace(annotation, QStringLiteral(" "));
-    for (auto token : moves.simplified().split(QChar(u' '), Qt::SkipEmptyParts)) {
+    int plies = 0;
+    int variations = 0;
+    auto tokens = lex.globalMatch(body);
+    while (tokens.hasNext()) {
+        auto token = tokens.next().captured();
+        auto& branch = stack.back();
+        auto& record = branch.record;
+        auto& game = record.game;
+        const bool main = stack.size() == 1;
+        if (token == QStringLiteral("{") || token == QStringLiteral("}") || token == QStringLiteral("$"))
+            return reject(QObject::tr("Invalid comment or annotation."));
+        if (token.startsWith(QChar(u';'))) {
+            token = QStringLiteral("{%1}").arg(token.mid(1).replace(QChar(u'}'), QChar(u']')));
+        }
+        if (token.startsWith(QChar(u'{')) || token.startsWith(QChar(u'$'))) {
+            if (main)
+                annotate(token);
+            else
+                branch.text.append(token);
+            continue;
+        }
         if (ended)
             return reject(QObject::tr("Found moves after the result."));
-        token.remove(number);
-        if (token.isEmpty() || token == QStringLiteral("...") || token == QStringLiteral("e.p."))
-            continue;
-        if (results.contains(token)) {
-            ended = true;
-            study.headers.insert(QStringLiteral("Result"), token);
+        if (token == QStringLiteral("(")) {
+            if (!game.canUndo() || stack.size() >= 33 || ++variations > 2048)
+                return reject(QObject::tr("Missing parent move or too many variations."));
+            Branch child;
+            child.record.game.reset(branch.before);
+            if (lines) {
+                child.index = lines->size();
+                lines->emplace_back();
+            }
+            stack.push_back(std::move(child));
             continue;
         }
-        if (token.size() > 32 || study.game.currentPly() >= 4096 || !study.canReplayMove()
-            || !study.game.playSan(token.toStdString())) {
-            return reject(QObject::tr("Cannot play %1 at ply %2.")
-                    .arg(token.left(32))
-                    .arg(study.game.currentPly() + 1));
+        if (token == QStringLiteral(")")) {
+            if (main || !game.canUndo())
+                return reject(QObject::tr("Empty or unmatched variation."));
+            const auto line = branch.text.join(QChar(u' '));
+            if (lines)
+                (*lines)[branch.index] = {line, std::move(game)};
+            stack.pop_back();
+            const auto wrapped = QStringLiteral("(%1)").arg(line);
+            if (stack.size() == 1)
+                annotate(wrapped);
+            else
+                stack.back().text.append(wrapped);
+            continue;
+        }
+        if (results.contains(token)) {
+            if (!main)
+                return reject(QObject::tr("Unexpected result inside a variation."));
+            ended = true;
+            record.headers.insert(QStringLiteral("Result"), token);
+            continue;
+        }
+        if (!main)
+            branch.text.append(token);
+        if (token.endsWith(QChar(u'.'))) {
+            // Some writers put a continuation in parentheses and explicitly
+            // number the next move instead of repeating the previous number.
+            if (!main && !game.canUndo()) {
+                const auto& next = stack[stack.size() - 2].record.game.position();
+                const auto suffix
+                    = next.sideToMove == chess::Color::White ? QStringLiteral(".") : QStringLiteral("...");
+                if (token == QString::number(next.fullmoveNumber) + suffix)
+                    game.reset(next);
+            }
+            if (token == QStringLiteral("e.p.") || token == QStringLiteral("...") || token.front().isDigit())
+                continue;
+        }
+        if (token.size() > 32 || ++plies > 16384 || game.currentPly() >= 4096)
+            return reject(QObject::tr("Move or game is too long."));
+        branch.before = game.position();
+        if (!record.canReplayMove() || !game.playSan(token.toStdString()))
+            return reject(QObject::tr("Cannot play %1 at ply %2.").arg(token).arg(game.currentPly() + 1));
+        if (main) {
+            notes.append(QString());
+            static const QRegularExpression glyph(QStringLiteral(R"([!?]+$)"));
+            const auto mark = glyph.match(token).captured();
+            if (!mark.isEmpty())
+                annotate(mark);
         }
     }
+    if (stack.size() != 1)
+        return reject(QObject::tr("Unclosed variation."));
+    study = std::move(stack.front().record);
+    while (!notes.isEmpty() && notes.last().isEmpty())
+        notes.removeLast();
+    if (!notes.isEmpty())
+        study.headers.insert(QStringLiteral("Annotations"), QJsonArray::fromStringList(notes));
     // A flag can fall before the first move. Require a finished movetext
     // result so empty, header-only and unfinished records stay invalid.
     if (study.game.history().empty()
@@ -112,46 +178,53 @@ std::optional<SavedGame> readPgn(const QString& text, QString& error)
     return study;
 }
 
+const QList<Opening>& openings()
+{
+    static const auto book = [] {
+        QList<Opening> rows;
+        QFile file(QStringLiteral(":/study/openings.tsv"));
+        if (file.open(QIODevice::ReadOnly)) {
+            while (!file.atEnd()) {
+                const auto fields = QString::fromUtf8(file.readLine()).trimmed().split(QChar(u'\t'));
+                if (fields.size() == 3)
+                    rows.append(Opening{fields[0], fields[1], fields[2]});
+            }
+        }
+        return rows;
+    }();
+    return book;
+}
+
+QString playedLine(const chess::Game& game)
+{
+    if (game.startPosition() != chess::Position::starting())
+        return {};
+    QStringList moves;
+    for (std::size_t i = 0; i < game.currentPly(); ++i)
+        moves << QString::fromStdString(game.history()[i].san);
+    return moves.join(QChar(u' '));
+}
+
 QString openingName(const chess::Game& game)
 {
     if (game.startPosition() != chess::Position::starting())
         return {};
-    struct Opening {
-        const char* line;
-        const char* name;
-    };
-    static constexpr Opening book[]{
-        {"e4 e5 Nf3 Nc6 Bb5", "Ruy Lopez"},
-        {"e4 e5 Nf3 Nc6 Bc4", "Italian Game"},
-        {"e4 e5 Nf3 Nc6 d4", "Scotch Game"},
-        {"e4 e5 Nf3 Nf6", "Petrov Defence"},
-        {"e4 e5 f4", "King's Gambit"},
-        {"e4 e5 Nc3", "Vienna Game"},
-        {"e4 c5", "Sicilian Defence"},
-        {"e4 c6", "Caro-Kann Defence"},
-        {"e4 e6", "French Defence"},
-        {"e4 d5", "Scandinavian Defence"},
-        {"e4 d6 d4 Nf6 Nc3 g6", "Pirc Defence"},
-        {"e4 Nf6", "Alekhine Defence"},
-        {"d4 d5 c4 e6", "Queen's Gambit Declined"},
-        {"d4 d5 c4 dxc4", "Queen's Gambit Accepted"},
-        {"d4 d5 c4 c6", "Slav Defence"},
-        {"d4 d5 c4", "Queen's Gambit"},
-        {"d4 d5 Bf4", "London System"},
-        {"d4 Nf6 c4 g6 Nc3 Bg7", "King's Indian Defence"},
-        {"d4 Nf6 c4 e6 Nc3 Bb4", "Nimzo-Indian Defence"},
-        {"d4 f5", "Dutch Defence"},
-        {"c4", "English Opening"},
-        {"Nf3", "Zukertort Opening"},
-    };
-    std::string played;
-    for (std::size_t i = 0; i < game.currentPly() && i < 6; ++i) {
-        played += game.history()[i].san + " ";
+    static const auto names = [] {
+        QHash<QString, QString> byLine;
+        for (const auto& row : openings())
+            byLine.insert(row.moves, row.name);
+        return byLine;
+    }();
+    QString line;
+    QString name;
+    for (std::size_t i = 0; i < game.currentPly() && i < 100; ++i) {
+        if (i != 0)
+            line += QChar(u' ');
+        line += QString::fromStdString(game.history()[i].san);
+        const auto found = names.constFind(line);
+        if (found != names.cend())
+            name = found.value();
     }
-    for (const auto& opening : book) {
-        if (played.starts_with(std::string(opening.line) + " "))
-            return QString::fromUtf8(opening.name);
-    }
-    return {};
+    return name;
 }
 } // namespace cines

@@ -11,6 +11,7 @@
 #include "PromotionDialog.hpp"
 #include "ReviewPanel.hpp"
 #include "Study.hpp"
+#include "StudyDialogs.hpp"
 #include "Training.hpp"
 
 #include <QActionGroup>
@@ -347,6 +348,23 @@ void MainWindow::buildMenus()
     copyPgn->setShortcut(QKeySequence(Qt::CTRL | Qt::SHIFT | Qt::Key_C));
     connect(copyPgn, &QAction::triggered, this, &MainWindow::copyPgnToClipboard);
 
+    auto* study = menuBar()->addMenu(tr("&Study"));
+    studyAction_ = study->addAction(tr("Study editor…"), this, [this] {
+        auto edited = editStudy(this, scene_->theme(), controller_->pgn(), controller_->currentPly());
+        if (edited && saveGame())
+            controller_->restore(*edited);
+    });
+    openingsAction_ = study->addAction(tr("Opening explorer…"), this, [this] {
+        auto line = exploreOpenings(this, scene_->theme(), controller_->game());
+        if (line && saveGame())
+            controller_->restore(*line);
+    });
+    editorAction_ = study->addAction(tr("Position editor…"), this, [this] {
+        const auto fen = editPosition(this, scene_->theme(), controller_->position());
+        if (fen && saveGame() && !controller_->setPositionFromFen(*fen))
+            QMessageBox::warning(this, tr("Position editor"), controller_->lastPositionError());
+    });
+
     auto* training = menuBar()->addMenu(tr("&Training"));
     analysisAction_ = training->addAction(tr("Analyse game…"), this,
         [this] { showGameAnalysis(controller_->game(), scene_->theme(), scene_->isFlipped(), this); });
@@ -500,6 +518,9 @@ void MainWindow::onPositionChanged()
 
     const bool available
         = !controller_->liveTimed() && (!controller_->computerTurn() || controller_->canRedo());
+    studyAction_->setEnabled(available);
+    openingsAction_->setEnabled(available);
+    editorAction_->setEnabled(available);
     puzzlesAction_->setEnabled(available);
     analysisAction_->setEnabled(available && !controller_->history().empty());
     statisticsAction_->setEnabled(available);

@@ -26,6 +26,9 @@ qt_add_library(cines_app STATIC
   ReviewPanel.hpp
   Study.cpp
   Study.hpp
+  StudyDialogs.cpp
+  StudyDialogs.hpp
+  PositionEditor.cpp
   Training.cpp
   Training.hpp
   Engine.cpp
@@ -57,6 +60,12 @@ qt_add_resources(cines_app "pieces"
   PREFIX "/pieces"
   BASE "${CMAKE_SOURCE_DIR}/assets/pieces"
   FILES ${cines_piece_svgs}
+)
+
+qt_add_resources(cines_app "openings"
+  PREFIX "/study"
+  BASE "${CMAKE_SOURCE_DIR}/assets"
+  FILES "${CMAKE_SOURCE_DIR}/assets/openings.tsv"
 )
 
 qt_add_resources(cines_app "practice"
