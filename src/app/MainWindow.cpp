@@ -271,6 +271,14 @@ void MainWindow::openHistory()
     if (saved->options.computer)
         flipAction_->setChecked(saved->options.computer == chess::Color::White);
     controller_->restore(*saved);
+    if (saved->options.computer && selected.value(QStringLiteral("stockfish")).toBool()) {
+        const auto path = QSettings().value(QStringLiteral("engine/stockfish")).toString();
+        if (saved->options.stockfish.isEmpty())
+            statusBar()->showMessage(tr("Stockfish unavailable. Using the built-in opponent."), 5000);
+        else if (!path.isEmpty() && path != saved->options.stockfish)
+            statusBar()->showMessage(
+                tr("Selected Stockfish unavailable. Using the system installation."), 5000);
+    }
 }
 
 void MainWindow::chooseNewGame()

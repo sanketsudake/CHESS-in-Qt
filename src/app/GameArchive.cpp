@@ -121,8 +121,8 @@ std::optional<SavedGame> GameArchive::decode(const QJsonObject& entry)
     if (side >= 0)
         opts.computer = static_cast<chess::Color>(side);
     opts.level = static_cast<Level>(level);
-    if (entry.value(QStringLiteral("stockfish")).toBool())
-        opts.stockfish = Engine::installedStockfish();
+    if (opts.computer && entry.value(QStringLiteral("stockfish")).toBool())
+        opts.stockfish = Engine::preferredStockfish();
     opts.seconds = entry.value(QStringLiteral("seconds")).toInt();
     opts.increment = entry.value(QStringLiteral("increment")).toInt();
     result.remaining = {entry.value(QStringLiteral("white")).toInteger(-1),
