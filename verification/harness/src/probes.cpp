@@ -10,11 +10,13 @@
 
 #include <QApplication>
 #include <QClipboard>
+#include <QDir>
 #include <QFileInfo>
 #include <QInputDialog>
 #include <QMessageBox>
 #include <QSettings>
 #include <QSignalSpy>
+#include <QStandardPaths>
 #include <QTest>
 #include <QTimer>
 
@@ -118,6 +120,46 @@ void flip(MainWindow& window, GameController& game)
     }
 }
 
+void failedSave(MainWindow& window, GameController& game, const GameArchive& archive)
+{
+    // The test profile is isolated by sessions.cpp. A directory in place of
+    // the archive makes the actual QSaveFile commit fail on any platform.
+    const auto path
+        = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation) + QStringLiteral("/games.json");
+    if (!QDir().mkpath(path))
+        qFatal("Could not block the archive");
+    move(game, "e4");
+    const auto id = game.gameId();
+    const auto pgn = game.pgn();
+    const auto newGame = [&] {
+        QTimer::singleShot(50, [] {
+            auto* dialog = qobject_cast<QDialog*>(QApplication::activeModalWidget());
+            if (!dialog)
+                qFatal("Missing New game dialog");
+            dialog->accept();
+        });
+        trigger(window, QStringLiteral("&New Game…"));
+    };
+    newGame();
+    QApplication::clipboard()->setText(QString::fromStdString(chess::Game{}.fen()));
+    trigger(window, QStringLiteral("&Paste Position (FEN)"));
+    QTimer::singleShot(50, [] {
+        auto* box = qobject_cast<QMessageBox*>(QApplication::activeModalWidget());
+        if (!box)
+            qFatal("Missing close warning");
+        box->reject();
+    });
+    const bool retained
+        = !window.close() && game.gameId() == id && game.pgn() == pgn && archive.entries().isEmpty();
+    if (!QDir().rmdir(path))
+        qFatal("Could not unblock the archive");
+    newGame();
+    const auto rows = archive.entries();
+    const auto saved = rows.isEmpty() ? std::nullopt : GameArchive::decode(rows.first());
+    const bool recovered = saved && saved->id == id && saved->game.currentPly() == 1 && game.gameId() != id;
+    std::printf("retained=%d recovered=%d\n", retained, recovered);
+}
+
 void customEngine(MainWindow& window, GameController& game)
 {
     const auto path = qEnvironmentVariable("CINES_TEST_ENGINE");
@@ -152,7 +194,9 @@ void customEngine(MainWindow& window, GameController& game)
 
 int probes(const QString& name, MainWindow& window, GameController& game, const GameArchive& archive)
 {
-    if (name == QStringLiteral("flag"))
+    if (name == QStringLiteral("failed-save"))
+        failedSave(window, game, archive);
+    else if (name == QStringLiteral("flag"))
         flag();
     else if (name == QStringLiteral("material"))
         material();

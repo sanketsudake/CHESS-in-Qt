@@ -84,6 +84,9 @@ class Regressions(unittest.TestCase):
     def test_bug8_quiet_promotion_keeps_tray_empty(self):
         self.assertEqual(probe("captures"), "controlHasPawn=1 quietPromotionHasPawn=0 unchanged=1")
 
+    def test_failed_save_preserves_moves_until_a_successful_retry(self):
+        self.assertEqual(probe("failed-save"), "retained=1 recovered=1")
+
     def test_finished_fen_is_not_a_played_match(self):
         self.assertEqual(probe("stats"), "ply=0 localGames=0")
 

@@ -198,8 +198,8 @@ void MainWindow::openPgn()
         QMessageBox::warning(this, tr("Open game"), error);
         return;
     }
-    saveGame();
-    controller_->restore(*study);
+    if (saveGame())
+        controller_->restore(*study);
 }
 
 void MainWindow::savePgn()
@@ -286,12 +286,11 @@ void MainWindow::openHistory()
 void MainWindow::chooseNewGame()
 {
     const auto options = chooseMatch(this, controller_->options());
-    if (!options)
+    if (!options || !saveGame())
         return;
     if (options->computer) {
         flipAction_->setChecked(options->computer == chess::Color::White);
     }
-    saveGame();
     controller_->startMatch(*options);
 }
 
@@ -459,7 +458,15 @@ void MainWindow::saveSettings() const
 
 void MainWindow::closeEvent(QCloseEvent* event)
 {
-    saveGame();
+    if (!saveGame()) {
+        const auto choice = QMessageBox::warning(this, tr("Game not saved"),
+            tr("Close without saving? Choose Cancel to keep playing or copy the game."),
+            QMessageBox::Discard | QMessageBox::Cancel, QMessageBox::Cancel);
+        if (choice != QMessageBox::Discard) {
+            event->ignore();
+            return;
+        }
+    }
     QSettings().setValue(QStringLiteral("view/sound"), soundAction_->isChecked());
     saveSettings();
     QMainWindow::closeEvent(event);
@@ -500,7 +507,8 @@ void MainWindow::onGameOver(chess::Outcome outcome, chess::TerminalReason reason
     result.addButton(tr("Review game"), QMessageBox::RejectRole);
     result.exec();
     if (result.clickedButton() == rematch) {
-        controller_->startMatch(controller_->options());
+        if (saveGame())
+            controller_->startMatch(controller_->options());
     } else if (result.clickedButton() == start) {
         chooseNewGame();
     }
@@ -530,7 +538,7 @@ void MainWindow::pasteFenFromClipboard()
     const QString text = QApplication::clipboard()->text();
     // The clock keeps running between move saves. Capture that debit before
     // replacing the game ID, even when no move has been made yet.
-    if (controller_->liveTimed() && !saveGame())
+    if (!saveGame())
         return;
     if (!controller_->setPositionFromFen(text)) {
         // Say what was wrong with it. "Does not hold a position" is unhelpful
