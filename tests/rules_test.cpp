@@ -179,6 +179,27 @@ TEST(Timeout, OnlyTheOpponentNeedsMatingMaterial)
     EXPECT_EQ(timeoutReason(mustParse("2nnk3/8/8/8/8/8/8/4K3 w - - 0 1")), TerminalReason::TimeForfeit);
 }
 
+TEST(Timeout, TheOnlyReplyTakesTheLastRook)
+{
+    const auto dead = mustParse("8/8/8/8/8/1K6/8/kR6 b - - 13 52");
+    const auto moves = generateLegalMoves(dead);
+    ASSERT_EQ(moves.size(), 1U);
+    EXPECT_EQ(moves[0].toUci(), "a1b1");
+    EXPECT_EQ(terminalReason(dead), TerminalReason::InsufficientMaterial);
+    EXPECT_EQ(timeoutReason(dead), TerminalReason::TimeoutDraw);
+
+    // White retains a rook after Kxb1. White can win in play, but Black
+    // cannot win on time because the forced capture leaves Black bare.
+    const auto oneSided = mustParse("8/8/8/2R5/8/1k6/8/Kr6 w - - 1 2");
+    EXPECT_EQ(terminalReason(oneSided), TerminalReason::None);
+    EXPECT_EQ(timeoutReason(oneSided), TerminalReason::TimeoutDraw);
+
+    // Move the white king away and Black can move to a2 instead.
+    const auto escape = mustParse("8/8/8/8/1K6/8/8/kR6 b - - 0 1");
+    EXPECT_EQ(terminalReason(escape), TerminalReason::None);
+    EXPECT_EQ(timeoutReason(escape), TerminalReason::TimeForfeit);
+}
+
 TEST(InsufficientMaterial, AnyPawnRookOrQueenIsEnough)
 {
     EXPECT_FALSE(hasInsufficientMaterial(mustParse("4k3/8/8/8/8/8/4P3/4K3 w - - 0 1")));

@@ -77,6 +77,22 @@ TEST(GameClock, BareKingCannotWinOnTime)
     EXPECT_EQ(reopened.outcome(), chess::Outcome::Draw);
 }
 
+TEST(GameClock, ForcedCaptureEndsTheGameBeforeTheClockCanAwardAWin)
+{
+    GameController game;
+    ASSERT_TRUE(game.setPositionFromFen(QStringLiteral("8/8/8/8/8/1K6/1R6/k7 w - - 12 52")));
+    auto state = game.snapshot();
+    state.options.seconds = 60;
+    state.remaining = {60000, 60000};
+    game.restore(state);
+    game.selectSquare(Square::B2);
+    ASSERT_TRUE(game.moveTo(Square::B1));
+    EXPECT_EQ(game.outcome(), chess::Outcome::Draw);
+    EXPECT_FALSE(game.liveTimed());
+    EXPECT_EQ(game.snapshot().outcome(), chess::Outcome::Draw);
+    EXPECT_TRUE(game.pgn().trimmed().endsWith(QStringLiteral("1/2-1/2")));
+}
+
 TEST(GameArchive, ResumeUsesOnlyTheLocalEnginePreference)
 {
     QTemporaryDir temp;
