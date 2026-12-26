@@ -12,11 +12,8 @@ class PieceRenderer;
 
 // The pieces one side has taken, and by how much it is ahead.
 //
-// Worked out by comparing the current board against the position the game
-// started from, rather than by counting captures as they happen. That means
-// undo, redo and jumping to a ply all show the right thing without any
-// bookkeeping to keep in step -- the tray is a function of the board, so it
-// cannot disagree with it.
+// Taken pieces come from the played history up to the current ply.
+// Material balance comes from the current board, including promotions.
 class CapturedTray : public QWidget {
     Q_OBJECT
 
@@ -32,6 +29,7 @@ public:
     // Only the leader shows a number, which is the convention every chess site
     // follows and avoids showing "+3" and "-3" at once.
     [[nodiscard]] int materialLead() const;
+    [[nodiscard]] const QList<chess::PieceType>& captures() const { return captured_; }
 
 public slots:
     void refresh();

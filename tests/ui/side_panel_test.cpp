@@ -185,8 +185,48 @@ TEST(CapturedTray, CountsTheMaterialLeadAfterACapture)
     EXPECT_EQ(black.materialLead(), 0) << "only the side ahead shows a number";
 }
 
-// The tray is worked out from the board rather than by counting captures as
-// they happen, so rewinding cannot leave it out of step.
+TEST(CapturedTray, HandlesBothSidesOfAPromotionCapture)
+{
+    using chess::PieceType;
+    GameController game;
+    ASSERT_TRUE(game.setPositionFromFen(QStringLiteral("1rr1k3/P7/8/8/8/8/8/4K3 w - - 0 1")));
+    PieceRenderer renderer;
+    CapturedTray white(game, renderer, Color::White);
+    CapturedTray black(game, renderer, Color::Black);
+    game.selectSquare(Square::A7);
+    ASSERT_TRUE(game.moveTo(Square::B8));
+    game.finishPromotion(PieceType::Queen);
+    white.refresh();
+    black.refresh();
+    EXPECT_EQ(white.captures(), QList<PieceType>{PieceType::Rook});
+    EXPECT_TRUE(black.captures().isEmpty());
+    EXPECT_EQ(white.materialLead(), 4);
+    game.selectSquare(Square::C8);
+    ASSERT_TRUE(game.moveTo(Square::B8));
+    black.refresh();
+    EXPECT_EQ(black.captures(), QList<PieceType>{PieceType::Queen});
+    game.goToPly(1);
+    black.refresh();
+    EXPECT_TRUE(black.captures().isEmpty());
+    game.redo();
+    black.refresh();
+    EXPECT_EQ(black.captures(), QList<PieceType>{PieceType::Queen});
+}
+
+TEST(CapturedTray, IncludesEnPassantOnlyOnThePlayedLine)
+{
+    GameController game;
+    PieceRenderer renderer;
+    CapturedTray white(game, renderer, Color::White);
+    playAll(game, {"e4", "a6", "e5", "d5", "exd6"});
+    white.refresh();
+    EXPECT_EQ(white.captures(), QList<chess::PieceType>{chess::PieceType::Pawn});
+    game.undo();
+    playAll(game, {"Nf3"});
+    white.refresh();
+    EXPECT_TRUE(white.captures().isEmpty());
+}
+
 TEST(CapturedTray, FollowsTheBoardBackwards)
 {
     GameController controller;
@@ -202,8 +242,7 @@ TEST(CapturedTray, FollowsTheBoardBackwards)
     EXPECT_EQ(white.materialLead(), 0) << "the pawn is back on the board";
 }
 
-// Captures are counted against the position the game started from, which is
-// what makes a custom starting position work with no special case.
+// An initial material imbalance does not imply a capture.
 TEST(CapturedTray, CountsAgainstACustomStartingPosition)
 {
     GameController controller;

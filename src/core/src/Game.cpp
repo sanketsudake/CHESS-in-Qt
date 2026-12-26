@@ -64,7 +64,12 @@ bool Game::play(const Move& move)
     moves_.resize(currentPly_);
 
     const Position& before = positions_[currentPly_];
-    moves_.push_back(PlayedMove{*legal, san::toSan(before, *legal)});
+    // The pre-move board still distinguishes promotion from capture, and
+    // identifies a promoted piece if it is itself taken later.
+    const Piece captured = legal->kind == MoveKind::EnPassant
+        ? Piece{PieceType::Pawn, opposite(before.sideToMove)}
+        : before.board.pieceAt(legal->to);
+    moves_.push_back(PlayedMove{*legal, san::toSan(before, *legal), captured});
 
     const Position after = applyMove(before, *legal);
     positions_.push_back(after);

@@ -18,6 +18,7 @@ namespace chess {
 struct PlayedMove {
     Move move;
     std::string san;
+    Piece captured{};
 };
 
 // A game in progress: a starting position, the moves played from it, and where
