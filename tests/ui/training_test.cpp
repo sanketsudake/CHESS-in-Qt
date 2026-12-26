@@ -25,10 +25,10 @@ TEST(Training, DailyRotationCoversTheWholeCollection)
 {
     QSet<int> seen;
     const QDate start(2026, 12, 22);
-    for (int i = 0; i < 30; ++i)
+    for (int i = 0; i < exercises().size(); ++i)
         seen.insert(dailyExercise(start.addDays(i)));
-    EXPECT_EQ(seen.size(), 30);
-    EXPECT_EQ(dailyExercise(start), dailyExercise(start.addDays(30)));
+    EXPECT_EQ(seen.size(), 1200);
+    EXPECT_EQ(dailyExercise(start), dailyExercise(start.addDays(exercises().size())));
 }
 
 // Check all first moves, including quiet moves. A valid alternative should
@@ -62,12 +62,14 @@ int countWinningStarts(const chess::Position& position)
     return count;
 }
 
-TEST(Training, EverySolutionIsLegalAndForcesMate)
+TEST(Training, OriginalExercisesStillForceMate)
 {
     QSet<QString> positions;
     int shortMates = 0;
     for (const auto& exercise : exercises()) {
-        SCOPED_TRACE(exercise.fen);
+        if (exercise.rating)
+            continue;
+        SCOPED_TRACE(exercise.fen.constData());
         GameController game;
         const auto fen = QString::fromLatin1(exercise.fen);
         ASSERT_TRUE(game.setPositionFromFen(fen));
@@ -92,6 +94,58 @@ TEST(Training, EverySolutionIsLegalAndForcesMate)
     }
     EXPECT_EQ(positions.size(), 30);
     EXPECT_EQ(shortMates, 15);
+}
+
+TEST(Training, ReplaysAllPositionsAndEveryThemeAtAllLevels)
+{
+    QSet<QString> positions;
+    QSet<QString> groups;
+    QStringList solved;
+    EXPECT_EQ(practiceLevel(solved), 0);
+    for (const auto& exercise : exercises()) {
+        SCOPED_TRACE(exercise.fen.constData());
+        GameController game;
+        const auto fen = QString::fromLatin1(exercise.fen);
+        ASSERT_TRUE(game.setPositionFromFen(fen));
+        EXPECT_TRUE(positions.insert(fen) != positions.end());
+        groups.insert(exercise.theme + QString::number(exercise.level()));
+        const auto moves = exercise.solution.split(' ');
+        ASSERT_EQ(moves.size() % 2, 1);
+        auto replay = game.game();
+        for (const auto& san : moves) {
+            ASSERT_FALSE(replay.isOver());
+            ASSERT_TRUE(replay.playSan(san.toStdString()));
+            EXPECT_EQ(replay.lastMove()->san, san.toStdString());
+        }
+        if (exercise.theme.startsWith(QStringLiteral("Mate"))) {
+            EXPECT_EQ(replay.terminalReason(), chess::TerminalReason::Checkmate);
+        }
+        if (solved.size() < 10 && exercise.level() == 0)
+            solved << fen;
+    }
+    EXPECT_EQ(positions.size(), 1200);
+    EXPECT_EQ(groups.size(), 30);
+    EXPECT_EQ(practiceLevel(solved), 1);
+    for (const auto& e : exercises())
+        if (e.level() == 1)
+            solved << QString::fromLatin1(e.fen);
+    EXPECT_EQ(practiceLevel(solved), 2);
+}
+
+TEST(Training, StreakCountsDistinctLocalDatesAndKeepsTheBest)
+{
+    QTemporaryDir dir;
+    QSettings settings(dir.filePath(QStringLiteral("practice.ini")), QSettings::IniFormat);
+    const QDate start(2026, 12, 31);
+    recordPractice(settings, start);
+    recordPractice(settings, start);
+    EXPECT_EQ(practiceStreak(settings, start), 1);
+    recordPractice(settings, start.addDays(1));
+    EXPECT_EQ(practiceStreak(settings, start.addDays(2)), 2);
+    EXPECT_EQ(practiceStreak(settings, start.addDays(3)), 0);
+    recordPractice(settings, start.addDays(3));
+    EXPECT_EQ(practiceStreak(settings, start.addDays(3)), 1);
+    EXPECT_EQ(settings.value(QStringLiteral("training/best")).toInt(), 2);
 }
 
 TEST(Training, RecordsResultsIncludingOldSavesButSkipsStudiesAndUnfinishedGames)
@@ -188,7 +242,7 @@ TEST(Training, BoardRetriesThenPlaysTheForcedReplyAndRecordsMate)
         auto* dialog = QApplication::activeModalWidget();
         ASSERT_NE(dialog, nullptr);
         QTimer::singleShot(0, dialog, &QWidget::close);
-        auto* choice = dialog->findChild<QComboBox*>();
+        auto* choice = dialog->findChild<QComboBox*>(QStringLiteral("collection"));
         auto* view = dialog->findChild<BoardView*>();
         ASSERT_NE(choice, nullptr);
         ASSERT_NE(view, nullptr);

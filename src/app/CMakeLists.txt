@@ -59,6 +59,12 @@ qt_add_resources(cines_app "pieces"
   FILES ${cines_piece_svgs}
 )
 
+qt_add_resources(cines_app "practice"
+  PREFIX "/practice"
+  BASE "${CMAKE_SOURCE_DIR}/assets"
+  FILES "${CMAKE_SOURCE_DIR}/assets/tactics.tsv"
+)
+
 target_include_directories(cines_app PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 
 target_link_libraries(cines_app PUBLIC

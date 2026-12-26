@@ -6,16 +6,29 @@
 #include <QDate>
 
 class QWidget;
+class QSettings;
 
 namespace cines {
 
 struct Exercise {
-    const char* fen;
-    const char* solution;
+    QByteArray fen;
+    QByteArray solution;
+    int rating = 0;
+    QString theme = {};
+
+    [[nodiscard]] int level() const
+    {
+        if (!rating)
+            return solution.contains(' ') ? 1 : 0;
+        return rating < 1300 ? 0 : rating < 1750 ? 1 : 2;
+    }
 };
 
 const QList<Exercise>& exercises();
 int dailyExercise(QDate day);
+int practiceStreak(const QSettings& settings, QDate today);
+void recordPractice(QSettings& settings, QDate day);
+int practiceLevel(const QStringList& solved);
 
 struct Record {
     int wins = 0;
