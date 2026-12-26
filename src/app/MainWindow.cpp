@@ -3,6 +3,7 @@
 #include "BoardScene.hpp"
 #include "BoardView.hpp"
 #include "CapturedTray.hpp"
+#include "GameAnalysis.hpp"
 #include "GameController.hpp"
 #include "MoveListModel.hpp"
 #include "NewGameDialog.hpp"
@@ -128,6 +129,10 @@ QWidget* MainWindow::buildSidePanel()
     auto* layout = new QVBoxLayout;
     outer->addLayout(layout, 1);
     outer->addWidget(new ReviewPanel(*controller_, panel));
+    auto* analysis = new QPushButton(analysisAction_->text(), panel);
+    connect(analysis, &QPushButton::clicked, analysisAction_, &QAction::trigger);
+    connect(analysisAction_, &QAction::enabledChanged, analysis, &QPushButton::setEnabled);
+    outer->addWidget(analysis);
     auto* training = new QHBoxLayout;
     for (auto* action : {puzzlesAction_, statisticsAction_}) {
         auto* button = new QPushButton(action->text(), panel);
@@ -343,6 +348,9 @@ void MainWindow::buildMenus()
     connect(copyPgn, &QAction::triggered, this, &MainWindow::copyPgnToClipboard);
 
     auto* training = menuBar()->addMenu(tr("&Training"));
+    analysisAction_ = training->addAction(tr("Analyse game…"), this,
+        [this] { showGameAnalysis(controller_->game(), scene_->theme(), scene_->isFlipped(), this); });
+    analysisAction_->setObjectName(QStringLiteral("analyseGame"));
     puzzlesAction_
         = training->addAction(tr("Puzzles"), this, [this] { showTraining(this, scene_->theme()); });
     statisticsAction_
@@ -493,6 +501,7 @@ void MainWindow::onPositionChanged()
     const bool available
         = !controller_->liveTimed() && (!controller_->computerTurn() || controller_->canRedo());
     puzzlesAction_->setEnabled(available);
+    analysisAction_->setEnabled(available && !controller_->history().empty());
     statisticsAction_->setEnabled(available);
     undoAction_->setEnabled(controller_->canUndo());
     redoAction_->setEnabled(controller_->canRedo());
