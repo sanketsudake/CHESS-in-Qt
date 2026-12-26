@@ -55,6 +55,47 @@ TEST(Study, RejectsIllegalMovesAndAmbiguousFiles)
     }
 }
 
+TEST(Study, EmptyFinishedExportsRoundTripButBlankRecordsAreRejected)
+{
+    QString error;
+    for (const auto& end : {QStringLiteral("1-0"), QStringLiteral("0-1"), QStringLiteral("1/2-1/2")}) {
+        const auto record = readPgn(QStringLiteral("[Result \"%1\"]\n\n%1\n").arg(end), error);
+        ASSERT_TRUE(record) << error.toStdString();
+        GameController game;
+        game.restore(*record);
+        EXPECT_TRUE(game.history().empty());
+        EXPECT_TRUE(game.pgn().trimmed().endsWith(end));
+        EXPECT_TRUE(game.statusText().contains(end));
+    }
+    for (const auto& text : {QString(), QStringLiteral("*"), QStringLiteral("{annotation}"),
+             QStringLiteral("[Result \"1-0\"]"), QStringLiteral("[Result \"1-0\"]\n*")}) {
+        EXPECT_FALSE(readPgn(text, error));
+    }
+}
+
+TEST(Study, ReviewPreservesAdjudicationAndNamesUntilTheFirstEdit)
+{
+    SavedGame state;
+    state.options.seconds = 60;
+    state.options.computer = chess::Color::White;
+    state.remaining = {55000, 0};
+    ASSERT_TRUE(state.game.playSan("e4"));
+    GameController game;
+    game.restore(state);
+    const auto pgn = game.pgn();
+    ASSERT_TRUE(pgn.contains(QStringLiteral("[White \"CINES\"]")));
+    ASSERT_TRUE(pgn.contains(QStringLiteral("1. e4 1-0")));
+    game.goToPly(0);
+    EXPECT_EQ(game.pgn(), pgn);
+    game.redo();
+    EXPECT_EQ(game.pgn(), pgn);
+    game.undo();
+    game.selectSquare(chess::Square::D2);
+    ASSERT_TRUE(game.moveTo(chess::Square::D4));
+    EXPECT_TRUE(game.pgn().contains(QStringLiteral("1. d4 *")));
+    EXPECT_TRUE(game.pgn().contains(QStringLiteral("[Result \"*\"]")));
+}
+
 TEST(Study, HighlightsAMissedMate)
 {
     chess::Game game;

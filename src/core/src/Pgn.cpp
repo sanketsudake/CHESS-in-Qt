@@ -29,7 +29,9 @@ void appendToken(std::string& text, std::size_t& lineLength, const std::string& 
     lineLength += token.size();
 }
 
-std::string resultFor(Outcome outcome)
+} // namespace
+
+std::string resultToken(Outcome outcome)
 {
     switch (outcome) {
     case Outcome::WhiteWins:
@@ -44,16 +46,14 @@ std::string resultFor(Outcome outcome)
     return "*";
 }
 
-} // namespace
-
 std::string resultToken(const Game& game)
 {
-    return resultFor(game.outcome());
+    return resultToken(game.outcome());
 }
 
 std::string serialise(const Game& game, const Tags& tags)
 {
-    const std::string result = resultFor(tags.adjudication.value_or(game.outcome()));
+    const std::string result = resultToken(tags.adjudication.value_or(game.outcome()));
     const Position& start = game.startPosition();
     const bool fromCustomPosition = !(start == Position::starting());
 

@@ -17,6 +17,11 @@ QString describeColor(chess::Color color)
                                         : QCoreApplication::translate("GameController", "Black");
 }
 
+const char* computerName(const MatchOptions& options)
+{
+    return options.stockfish.isEmpty() ? "CINES" : "Stockfish";
+}
+
 } // namespace
 
 GameController::GameController(QObject* parent)
@@ -248,7 +253,14 @@ void GameController::beginReview()
 {
     if (isGameOver() && !study_) {
         study_ = true;
-        // Trying alternatives after a result must preserve the completed game.
+        // Navigation preserves the original line and its adjudication. Only
+        // announceMove removes the result when the player edits that line.
+        headers_.insert(QStringLiteral("Result"), QString::fromStdString(chess::pgn::resultToken(outcome())));
+        if (options_.computer) {
+            const auto side = *options_.computer == chess::Color::White ? QStringLiteral("White")
+                                                                        : QStringLiteral("Black");
+            headers_.insert(side, QString::fromLatin1(computerName(options_)));
+        }
         options_ = {};
         clock_.reset({}, 0);
         gameId_ = QUuid::createUuid();
@@ -366,6 +378,12 @@ QString GameController::statusText() const
         break;
     }
 
+    if (study_ && !game_.canRedo()) {
+        const auto result = headers_.value(QStringLiteral("Result")).toString();
+        if (result == QStringLiteral("1-0") || result == QStringLiteral("0-1")
+            || result == QStringLiteral("1/2-1/2"))
+            return tr("Recorded result — %1").arg(result);
+    }
     if (computerTurn()) {
         return canRedo() ? tr("Reviewing game • Redo to continue") : tr("Computer is thinking…");
     }
@@ -395,7 +413,7 @@ QString GameController::pgn() const
         tags.adjudication = outcome();
     if (options_.computer) {
         auto& name = *options_.computer == chess::Color::White ? tags.white : tags.black;
-        name = options_.stockfish.isEmpty() ? "CINES" : "Stockfish";
+        name = computerName(options_);
     }
     // The date the game was copied, in PGN's own form. Anything more would
     // mean recording when the game started, which nothing else needs.
