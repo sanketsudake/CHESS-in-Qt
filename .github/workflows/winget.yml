@@ -43,6 +43,9 @@ jobs:
           $PSNativeCommandUseErrorActionPreference = $true
           winget --version
           winget validate --manifest "$env:MANIFEST"
+          # Uninstall queries all configured sources, including the unrelated
+          # Store. Keep this disposable runner on the community source only.
+          winget source remove --name msstore --disable-interactivity
           winget settings --enable LocalManifestFiles
           try {
             winget install --manifest "$env:MANIFEST" --scope user --disable-interactivity
