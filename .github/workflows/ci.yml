@@ -116,6 +116,7 @@ jobs:
         uses: jurplel/install-qt-action@48d3ad6db93f3627c8ee7a0454bc6f3744f7e730 # v4.3.1
         with:
           version: ${{ matrix.qt }}
+          modules: ${{ matrix.verification == 'ON' && 'qtwebsockets' || '' }}
           cache: true
 
       # The Qt module ships an X server-less platform plugin, but on Linux it
@@ -129,13 +130,20 @@ jobs:
             libxcb-icccm4 libxcb-image0 libxcb-keysyms1 \
             libxcb-randr0 libxcb-render-util0 libxcb-shape0 libxcb-xinerama0
 
+      - name: Install private room dependencies
+        if: matrix.verification == 'ON'
+        run: sudo apt-get install -y --no-install-recommends libssl-dev openjdk-21-jre-headless
+
       - name: Configure universal Mac build
         if: runner.os == 'macOS'
         run: cmake --preset ci -DCMAKE_OSX_ARCHITECTURES="arm64;x86_64"
 
       - name: Configure
         if: runner.os != 'macOS'
-        run: cmake --preset ci -DCINES_BUILD_VERIFICATION=${{ matrix.verification || 'OFF' }}
+        run: >-
+          cmake --preset ci
+          -DCINES_BUILD_VERIFICATION=${{ matrix.verification || 'OFF' }}
+          -DCINES_BUILD_MULTIPLAYER=${{ matrix.verification || 'OFF' }}
 
       # The ci preset sets CINES_WERROR, so any new warning fails here.
       - name: Build
@@ -145,6 +153,24 @@ jobs:
       # the same way here as they do on a developer's machine.
       - name: Test
         run: ctest --preset ci
+
+      - name: Check private room models and replay fresh decisions
+        if: matrix.verification == 'ON'
+        env:
+          CINES_ROOM_TRACE: ${{ runner.temp }}/loopback.ndjson
+          CINES_SEAT_TRACE: ${{ runner.temp }}/seats.ndjson
+        run: |
+          mkdir -p build/specular
+          curl -fsSL --retry 3 -o build/specular/tla2tools.jar \
+            https://github.com/tlaplus/tlaplus/releases/download/v1.8.0/tla2tools.jar
+          echo '9b36e67cd0e1200c7c9cb7cb33ee3b23ace9df55d15e90a9a939f04a5a771ea1  build/specular/tla2tools.jar' | sha256sum -c -
+          build/ci/tests/network_test --gtest_filter='Loopback.RecordAgreedGame:Authority.RecordCompetingClaimsAndDelayedClose'
+          python3 -B verification/multiplayer/test_wire.py -v
+          python3 -B verification/multiplayer/check.py --controls
+          python3 -B verification/multiplayer/replay.py --control
+          python3 -B verification/multiplayer/replay.py "$CINES_ROOM_TRACE" --control
+          python3 -B verification/multiplayer/replay.py "$CINES_SEAT_TRACE" --control
+          python3 -B verification/check.py --samples
 
       - name: Check macOS deployment target and licence
         if: runner.os == 'macOS'

@@ -211,6 +211,12 @@ CMAKE_PREFIX_PATH=/opt/homebrew/opt/qt cmake --preset dev
 
 Building only the rules, with no Qt at all, is `-DCINES_BUILD_APP=OFF`.
 
+### Experimental private multiplayer
+
+Standard builds keep networking off.
+To try the CINES 2.0 development build, follow the [private room instructions](verification/multiplayer/release-plan.md).
+The [verification results](verification/multiplayer/summary.md) explain which checks still need real devices.
+
 ### Presets
 
 | Preset | For |
