@@ -2,7 +2,7 @@
 
 ## 1. System
 
-The target is CINES v1.5.0, commit 3b8a0fb.
+The target is the CINES repair following the [v1.5.0 audit](confirmed-bugs.md).
 Use Specular category A for the Qt event loop and durable archive.
 The controller receives ordered signals on one GUI thread.
 Modal dialogs run nested event loops, so timeouts can occur between reading and accepting a selection.
@@ -13,10 +13,12 @@ This study excludes search internals.
 
 - **History** — Read a live entry, let the game end, start a rematch, then accept the earlier selection.
   Check whether the archive preserves the finished result across the UUID change.
+  Also select the current game before a timeout.
 - **Clock** — Spend time, paste the current position and resume.
   Compare the save path taken by New game.
 - **Review** — Let Black flag after e4, navigate back, then forward.
   Export the full line without editing it.
+  In a second run, replace e4 with d4 and check that the timeout no longer applies.
 - **Import** — Let White flag before moving and reopen the export.
 
 ## 3. Model boundaries
@@ -30,7 +32,7 @@ Allow the clock to expire inside the history picker.
 Do not assume the picker refreshes.
 Allow one flag fall per hunt and no flag falls in the baseline.
 Assume valid input, successful disk writes, a working timer and no other writer.
-Exclude destructive edits, search, later board positions, process crashes and scheduling fairness.
+Exclude further edits, search, later board positions, process crashes and scheduling fairness.
 Check safety at completed callback boundaries.
 
 ## 4. Extensions
@@ -45,6 +47,7 @@ Check types, history cursor bounds, matching live and archived plies and time co
 Require final results to survive selection, elapsed time to survive switching,
 PGN results to survive navigation and finished exports to reopen.
 Test these separately so the first failure cannot hide another.
+Check the active rematch, saved time before resuming and cleared result after an edit in both Update configurations.
 
 ## 6. Defect ledger
 

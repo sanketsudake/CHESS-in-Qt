@@ -1,5 +1,19 @@
 # Source review
 
+## Incremental assessment
+
+The comparison from 3b8a0fb to 9003676 requires a model change (MODEL_CHANGE_REQUIRED).
+MainWindow checks the active ID and the selected record again after the nested dialog.
+It saves the clock before replacing a live game with a pasted position.
+GameController copies the result on entry to review and removes it on a new move.
+Study accepts finished movetext with zero moves.
+These changes affect the four [modeled scenarios](modeling-brief.md) and introduce one new action, Edit.
+The event loop still provides a total order at the observation points.
+The remaining repairs concern specific boards, input gestures, local preferences and statistics outside that model.
+They have separate regression tests.
+
+## Original v1.5.0 investigation
+
 The starting point is [Specular at cd680ab](https://github.com/specular-org/Specular/blob/cd680abbdaba0530832c9b07b511fc2371943169/skills/workflow-overview.md).
 The review covered the Qt match controller, history and clock, PGN reader and writer, game adjudication, training statistics and display code.
 It also checked engine response handling and existing tests.

@@ -12,5 +12,11 @@ The real event sequences include a control for the switch path.
 | Review | Play, Timeout, Review, Forward | MC_hunt_review.cfg | ReviewKeepsResult |
 | Import | Timeout before Play | MC_hunt_import.cfg | FinishedReopens |
 
-No liveness claims are made.
+UpdateFull.cfg checks all safety properties over MCNext.
+Update.cfg calls the same bounded actions grouped by their role in this change.
+The added properties are RematchSurvives, SwitchDebited and EditDropsResult.
+The same and edit traces cover the active game selection and an alternative first move.
+No action is omitted, so no environment assumptions are needed beyond the model bounds.
+
+No application liveness claims are made.
 The additional rule and UI probes are outside the model.

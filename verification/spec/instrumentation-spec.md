@@ -13,15 +13,16 @@ Use a local game, test mode, an isolated archive and the offscreen Qt platform.
 
 | Event | Capture point | Source in src/app |
 |---|---|---|
-| Start | After startMatch and initial save | GameController.cpp 48–59, MainWindow.cpp 71–72 |
-| Play | After e4 and save | GameController.cpp 151–175, 203–210 |
+| Start | After startMatch and initial save | GameController.cpp 48–65, MainWindow.cpp 71–72 |
+| Play | After e4 and save | GameController.cpp 156–182, 208–217 |
 | Spend | After event processing while the clock runs | MatchClock.cpp 23–32 |
-| Open | When the picker becomes active | MainWindow.cpp 227–251 |
-| Timeout | When Game over appears, after autosave | GameController.cpp 311–340, MainWindow.cpp 470–482 |
-| Rematch | When control returns to the picker | MainWindow.cpp 483–486 |
-| Accept | After the original history call returns | MainWindow.cpp 252–264 |
-| Paste | After the Paste Position action | MainWindow.cpp 509–518 |
-| New | After confirming an untimed New game | MainWindow.cpp 267–277 |
-| Review, Forward | After the navigation actions | MainWindow.cpp 300–307, GameController.cpp 247–255 |
+| Open | When the picker becomes active | MainWindow.cpp 228–255 |
+| Timeout | When Game over appears, after autosave | GameController.cpp 323–354, MainWindow.cpp 489–501 |
+| Rematch | When control returns to the picker | MainWindow.cpp 502–507 |
+| Accept | After the original history call returns | MainWindow.cpp 256–276 |
+| Paste | After the Paste Position action | MainWindow.cpp 528–536 |
+| New | After confirming an untimed New game | MainWindow.cpp 286–296 |
+| Review, Forward | After the navigation actions | MainWindow.cpp 319–326, GameController.cpp 252–268 |
+| Edit | After replacing e4 with d4 | GameController.cpp 156–182, 208–217 |
 
-GameController.cpp lines 388–421 and Study.cpp lines 85–109 supply the export and import observations.
+GameController.cpp lines 408 onward and Study.cpp lines 85–112 supply the export and import observations.

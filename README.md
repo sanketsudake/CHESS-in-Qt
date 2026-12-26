@@ -14,6 +14,7 @@ Play White, Black or a random colour at one of four difficulty levels.
 The built-in opponent works without downloads.
 For stronger play, install [Stockfish](https://stockfishchess.org/download/) separately.
 CINES looks for it on your system, or you can select a trusted executable in the dialog.
+Resumed Stockfish games use the executable you selected on this device if it is still available.
 If the engine fails, the built-in opponent finishes the game.
 
 Undo takes back your last turn and the computer reply together.
@@ -39,6 +40,8 @@ CINES reads the main line and skips comments, annotations and variations.
 It does not preserve those extras on export.
 Use Left and Right to replay the game, or select a move in the list.
 Playing a different move replaces the rest of the line.
+Review keeps the recorded result until you change the moves.
+You can also reopen a game that ended on time before the first move.
 Use **Save PGN** to write the game to a new file.
 
 **Hint** suggests a legal move with Stockfish when available or the built-in opponent.
@@ -63,7 +66,8 @@ A move clears the marks.
 On the main board you can also press Escape.
 
 **Statistics** counts completed local games and your results against the computer in the last 50 saves.
-Studies and unfinished games do not count.
+Studies, unfinished games and pasted positions with no moves do not count.
+A timed match counts even if the clock expires before the first move.
 
 ## What it does
 
@@ -157,6 +161,8 @@ Inside the rules, each type owns one thing:
 `Game` keeps the history.
 The interface never reasons about castling or whose turn it is —
 `GameController` is the only place the two meet.
+
+The [session checks](verification/README.md) replay timed games and test the archive, PGN exports and board controls.
 
 ### Are the rules right?
 

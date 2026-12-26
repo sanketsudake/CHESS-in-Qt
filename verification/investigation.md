@@ -17,7 +17,7 @@ All line numbers refer to v1.5.0.
 | Flip | BoardScene.cpp 167–176 and 199–209 invalidate only a lifted item. BoardView.cpp 105–139 tracks a press earlier. | The cancellation intended by ce178b5 applies before the drag threshold too. |
 | Tray | CapturedTray.cpp 79–99 uses differences in piece counts. A promotion removes a pawn. | The capture tray must stay empty when nobody captured. |
 | Engine | NewGameDialog.cpp 56–60 and 114–116 trust a user-selected path. GameArchive.cpp 124–125 looks only at auto-discovery. | A saved game resumes the chosen available engine. |
-| Statistics | Paste resets study mode at GameController.cpp 83–91. Training.cpp 65–74 counts a completed non-study entry. | Determine whether a pasted terminal board alone counts. Product intent needs clarification. |
+| Statistics | Paste resets study mode at GameController.cpp 83–91. Training.cpp 65–74 counts a completed non-study entry. | Determine whether a pasted terminal board alone counts. The repair excludes a pasted final position and counts a timed match that ended before move one. |
 
 Controls include the New game switch, post-lift flip, actual pawn capture and the preserved original review record.
 The session clock, Qt actions, archive reader and PGN reader are production code.

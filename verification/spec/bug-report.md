@@ -1,5 +1,24 @@
 # Model-checking results
 
+## Repaired application at 9003676
+
+The seven real traces matched all 32 recorded states.
+Both short clocks and 1+0 reproduced the same state transitions.
+TLC found no violation in the four original searches, the full update check or the grouped update check.
+
+| Configuration | Distinct states | Depth | States left |
+|---|---:|---:|---:|
+| MC, MC_hunt_clock | 20 each | 7 | 0 |
+| MC_hunt_history, MC_hunt_review, MC_hunt_import | 35 each | 9 | 0 |
+| UpdateFull, Update | 35 each | 9 | 0 |
+
+The [coverage map](brief-coverage.md) names the checks.
+The clock search excludes timeouts to isolate the debit before a switch.
+The full update permits one timeout.
+Each search exhausted its bounded graph.
+
+## Original v1.5.0 findings
+
 The five traces matched all 24 observed states.
 TLC completed breadth-first search in all configurations with zero states left on the queue.
 Each hunt checks the structural invariants and one additional property.

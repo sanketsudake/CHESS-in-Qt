@@ -1,12 +1,10 @@
 # CINES session verification
 
-[Nine reproducible bugs](confirmed-bugs.md) were found in v1.5.0.
-Start with the result lost after Rematch, the bare-king timeout and the move played on a board flip.
-The [summary](summary.md) describes coverage and limits.
+The [regression summary](summary.md) covers the nine bugs from the [v1.5.0 audit](confirmed-bugs.md).
+The tests check the repaired behavior.
 
 The [Specular workflow](https://github.com/specular-org/Specular/blob/cd680abbdaba0530832c9b07b511fc2371943169/skills/workflow-overview.md) was run phase by phase.
-This directory contains an executable TLA+ model, five Qt event traces, a recorder and independent reproduction checks.
-No production behavior has been changed.
+This directory contains a TLA+ model, seven Qt event traces, a recorder and application tests.
 
 ## Replay with Java and Python
 
@@ -21,9 +19,9 @@ echo '9b36e67cd0e1200c7c9cb7cb33ee3b23ace9df55d15e90a9a939f04a5a771ea1  build/sp
 python3 verification/check.py --samples
 ```
 
-The command checks all five [samples](samples), the baseline and four safety properties.
+The command checks all seven [samples](samples), the baseline, the four original properties and the [update checks](spec/brief-coverage.md).
 It returns 2 when the modeled violations are present, 1 for a replay or tooling error and 0 when all safety properties hold.
-See [TLC results](spec/bug-report.md) for the expected counterexamples.
+See [TLC results](spec/bug-report.md) for the current and original runs.
 Detailed TLC logs go in verification/spec/output.
 
 ## Run the application checks
@@ -39,15 +37,13 @@ python3 verification/check.py
 python3 verification/repro/test_bugs.py
 ```
 
-Run the last command even when the checker reports the four known violations.
-A passing reproduction test means that the faulty outcome was observed.
-After a fix, replace that witness with a positive regression test and update the model to match the implementation.
-Use a new run of the recorder for the changed code.
-The samples describe the original version.
+Linux CI also runs the application tests against its Qt 6.9 build.
+Set `CINES_TRACE_BINARY` to use another build of the trace executable.
+After a code change, record fresh traces and verify them before replacing the samples.
 
 The quick checks set a three-second clock through the controller.
 Export `CINES_FULL_MINUTE=1` to run with the real 1+0 time control.
-For the engine witness, set `CINES_TEST_ENGINE` to a trusted Stockfish executable outside the locations CINES searches.
+For the engine test, set `CINES_TEST_ENGINE` to a trusted Stockfish executable outside the locations CINES searches.
 The engine test skips if the variable is absent.
 
 See [instrumentation](harness/INSTRUMENTATION.md) and [trace coverage](harness/trace-coverage.md) for details.

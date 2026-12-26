@@ -1,4 +1,4 @@
-"""Replay the five captured sessions before running TLA+ safety checks."""
+"""Replay captured sessions before running TLA+ safety checks."""
 import argparse
 import os
 from pathlib import Path
@@ -39,13 +39,13 @@ def run(module, config, log, expected=None):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--samples", action="store_true", help="replay the recorded v1.5.0 sessions")
+    parser.add_argument("--samples", action="store_true", help="replay the recorded one-minute sessions")
     folder = "samples" if parser.parse_args().samples else "traces"
     OUT.mkdir(exist_ok=True)
     if not JAR.is_file():
         sys.exit("Set TLA2TOOLS to the path of tla2tools.jar.")
     template = (SPEC / "Trace.cfg").read_text()
-    for name in (*HUNTS, "control"):
+    for name in (*HUNTS, "control", "same", "edit"):
         trace = ROOT / folder / f"{name}.ndjson"
         if not trace.is_file():
             sys.exit("Run verification/harness/run.sh first.")
@@ -61,6 +61,8 @@ def main():
     if violations:
         print("Safety violations found:", ", ".join(violations))
         return 2
+    for name in ("UpdateFull", "Update"):
+        run("Update", SPEC / f"{name}.cfg", name)
     return 0
 
 

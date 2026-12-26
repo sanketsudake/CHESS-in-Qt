@@ -4,14 +4,11 @@ The first four have both TLC counterexamples and Qt reproductions.
 The remaining five have direct application reproductions.
 All nine have Specular status REPRODUCED and novelty NEW within the [reviewed history](analysis-report.md).
 The severity ratings below are engineering estimates.
-The proposed code changes have not been made.
+The [current results](summary.md) cover all nine fixes.
 
-Run the [harness](README.md) first.
-From the repository root, run `python3 verification/repro/test_bugs.py` to reproduce all nine.
-Each entry names the individual test.
-Append `Witnesses.test_bug1_history_reopens_a_finished_game`, for example, to run just that case.
-The tests assert the faulty observations and stay outside the normal CTest suite.
-Source lines refer to src/app at 3b8a0fb unless stated otherwise.
+Use the [audit revision](https://github.com/sanketsudake/CINES/tree/fd668a6743bcf17b85081a1e475d8e500a6db821/verification) to run the original witness tests.
+The commands, source lines and observations below refer to that audit of commit 3b8a0fb.
+On the current branch, the same triggers check the repaired behavior.
 
 ## 1. A stale history selection deletes a finished result
 
@@ -23,7 +20,7 @@ Source lines refer to src/app at 3b8a0fb unless stated otherwise.
 
 CINES restores the original ID with 60,000 ms and zero completed games.
 The original entry had 0 ms and one recorded result before selection.
-[The trace](samples/history.ndjson) shows the archive itself changed.
+[The trace](https://github.com/sanketsudake/CINES/blob/fd668a6743bcf17b85081a1e475d8e500a6db821/verification/samples/history.ndjson) shows the archive itself changed.
 
 MainWindow.cpp lines 227–264 retain a copied record while the dialog runs.
 The same-game guard compares against the rematch ID.
@@ -35,8 +32,8 @@ Look up the selected UUID again after the dialog returns and reject a missing or
 **Medium** · `test_bug2_paste_refunds_time`
 
 Start 1+0, play e4, wait, copy and paste the current FEN, then resume the earlier game.
-[Black's time](samples/clock.ndjson) increased from 58,899 ms to 60,000 ms.
-The [New game control](samples/control.ndjson) resumed at 58,868 ms.
+[Black's time](https://github.com/sanketsudake/CINES/blob/fd668a6743bcf17b85081a1e475d8e500a6db821/verification/samples/clock.ndjson) increased from 58,899 ms to 60,000 ms.
+The [New game control](https://github.com/sanketsudake/CINES/blob/fd668a6743bcf17b85081a1e475d8e500a6db821/verification/samples/control.ndjson) resumed at 58,868 ms.
 
 MainWindow.cpp lines 509–518 replace the game without saving elapsed time.
 GameController.cpp lines 83–91 discard the active clock.
@@ -48,7 +45,7 @@ Save the previous timed game on successful replacement, as on the New game path 
 
 Play e4, let Black flag, select **Review game**, then press Left and Right.
 The same one-move line changes from `1. e4 1-0` to `1. e4 *`.
-[The original archive entry](samples/review.ndjson) still has the result.
+[The original archive entry](https://github.com/sanketsudake/CINES/blob/fd668a6743bcf17b85081a1e475d8e500a6db821/verification/samples/review.ndjson) still has the result.
 
 GameController.cpp lines 247–255 clear the clock and computer options.
 Lines 388–421 export the full move list without its prior adjudication.
@@ -62,7 +59,7 @@ Clear the copied result only after an actual edit.
 Let White flag without moving, save the PGN and open it.
 The PGN ends in `0-1`.
 The reader returns `No moves found.`
-[The trace](samples/import.ndjson) includes the writer's result and reader's error.
+[The trace](https://github.com/sanketsudake/CINES/blob/fd668a6743bcf17b85081a1e475d8e500a6db821/verification/samples/import.ndjson) includes the writer's result and reader's error.
 
 GameController.cpp lines 391–392 can adjudicate an empty line.
 Study.cpp lines 105–106 reject every empty history.

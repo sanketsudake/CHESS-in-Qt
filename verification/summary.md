@@ -1,25 +1,35 @@
-# CINES v1.5.0 verification summary
+# CINES session regression results
 
-The [confirmed report](confirmed-bugs.md) contains nine reproduced faults.
-Four have a TLA+ counterexample and five have direct functional evidence.
-The effect of pasting a finished position on Statistics is recorded separately.
+All nine [v1.5.0 faults](confirmed-bugs.md) passed their regression tests at 9003676.
+The [test commands](README.md) use the application library, a temporary archive and Qt offscreen.
 
-## Run
+| Audit | Observed after repair |
+|---|---|
+| 1. [History](samples/history.ndjson) | The rematch stays active and the previous result stays saved with zero time left. |
+| 2. [Clock](samples/clock.ndjson) | Resuming after a paste preserves the elapsed time, as does [New game](samples/control.ndjson). |
+| 3. [Review](samples/review.ndjson) | The line keeps 1-0 during navigation. An [edit](samples/edit.ndjson) clears that result. |
+| 4. [Import](samples/import.ndjson) | The reader reopens a 0-1 export before White moves. |
+| 5. Timeout | After 34 plies the bare king draws when White flags. |
+| 6. Dead position | Promoting to a second bishop on the same square colour ends play. |
+| 7. Board flip | Releasing the button plays no move, before or after the drag threshold. |
+| 8. Capture tray | A quiet promotion leaves the tray empty. A real capture adds a pawn. |
+| 9. Stockfish | The resumed opponent uses the manually selected executable without a warning. |
 
-- Target commit 3b8a0fb on macOS arm64 with Qt 6.12.0 and Stockfish 19.
-- Specular revision cd680ab, with its skills applied interactively.
-  TLC ran from the official 1.8.0 jar on Java 21.
-- Five real streams, 24 events, all replayed successfully with TraceMatched.
-- One TLC worker with a 512 MiB Java heap limit.
-  The largest bounded search reached 78 distinct states at depth 12.
-  All queues drained.
-- Nine of nine witness tests reproduced the reported behavior.
-  All 270 existing tests passed.
+Selecting the [current game](samples/same.ndjson) leaves it active.
+A pasted terminal position adds no game to Statistics.
+A timed game that ends before move one still counts.
+
+## Verification
+
+- 280 C++ tests and 12 application regression tests passed locally on macOS arm64 with Qt 6.12.0 and Stockfish 19.
+- The Specular skills at cd680ab guided the update.
+  TLC 1.8.0 on Java 21 matched 32 events in seven sessions for both short and one-minute clocks.
+- [All bounded searches](spec/bug-report.md) completed with no counterexample.
+  The largest had 35 distinct states and depth 9.
 
 ## Limits
 
-The [model](modeling-brief.md) checks the opening of a local timed game, one history snapshot and one game replacement at a time.
-Its four safety properties address stored results, elapsed time and exports.
-It does not exhaust chess positions, worker interleavings, operating systems or failures of the storage device.
-The direct checks run native Qt code offscreen.
-The results describe the audited commit and do not prove the absence of other bugs.
+The [model](modeling-brief.md) covers the start of a local timed game with one history picker and one replacement at a time.
+The five other defects have direct application tests.
+The material checks cannot detect every dead position with permanently blocked pawns.
+The tests do not cover every chess position, worker schedule, platform or storage failure.
