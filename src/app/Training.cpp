@@ -8,20 +8,21 @@
 
 #include <QComboBox>
 #include <QDialog>
+#include <QFile>
 #include <QJsonArray>
 #include <QLabel>
 #include <QMessageBox>
 #include <QPushButton>
 #include <QSettings>
+#include <QSignalBlocker>
 #include <QVBoxLayout>
 
 namespace cines {
 
-// Original positions from legal games played by the move generator.
-// Each two-move exercise begins with a check with just one legal reply.
-const QList<Exercise>& exercises()
+// Preserve the original order and FEN keys for players upgrading from v1.6.
+static QList<Exercise> loadExercises()
 {
-    static const QList<Exercise> list{
+    QList<Exercise> list{
         {"rnbqk1nr/pppp1ppp/3b4/4p3/P5P1/5P2/RPPPP2P/1NBQKBNR b Kkq g3 0 4", "Qh4#"},
         {"5k2/Q6r/pp3pp1/2n5/PB2P3/8/1P6/3R1K2 w - - 0 37", "Rd8#"},
         {"3r1b2/8/2Qpp2n/kp6/n7/B2Pp3/P1PNK1PP/R4B1R w - - 0 26", "Nb3#"},
@@ -53,12 +54,62 @@ const QList<Exercise>& exercises()
         {"2r1bb2/p3k3/N5p1/4p3/2R2P2/1q6/4N2P/1nK4R b - - 3 28", "Rxc4+ Nc3 Rxc3#"},
         {"6nr/p7/1R1b1p2/4pP1p/2k1P1pP/2P3P1/2KPR3/1NB3N1 w - - 2 33", "d3+ Kc5 Be3#"},
     };
+    for (auto& puzzle : list)
+        puzzle.theme
+            = puzzle.solution.contains(' ') ? QStringLiteral("Mate in 2") : QStringLiteral("Mate in 1");
+    QFile input(QStringLiteral(":/practice/tactics.tsv"));
+    if (input.open(QIODevice::ReadOnly)) {
+        while (!input.atEnd()) {
+            const auto fields = input.readLine().trimmed().split('\t');
+            if (fields.size() == 5)
+                list.append(
+                    Exercise{fields[3], fields[4], fields[0].toInt(), QString::fromLatin1(fields[1])});
+        }
+    }
+    return list;
+}
+
+const QList<Exercise>& exercises()
+{
+    static const auto list = loadExercises();
     return list;
 }
 
 int dailyExercise(QDate day)
 {
-    return static_cast<int>(day.toJulianDay() % exercises().size());
+    // The library is sorted by rating. A stride coprime to 1,200 (and
+    // the original 30) mixes levels without repeating a puzzle early.
+    return static_cast<int>((day.toJulianDay() * 397) % exercises().size());
+}
+
+int practiceStreak(const QSettings& settings, QDate today)
+{
+    const auto last = settings.value(QStringLiteral("training/lastDay")).toDate();
+    return last.isValid() && last.daysTo(today) >= 0 && last.daysTo(today) <= 1
+        ? settings.value(QStringLiteral("training/streak")).toInt()
+        : 0;
+}
+
+void recordPractice(QSettings& settings, QDate day)
+{
+    const auto key = QStringLiteral("training/lastDay");
+    if (settings.value(key).toDate() == day)
+        return;
+    const int streak = practiceStreak(settings, day) + 1;
+    settings.setValue(key, day);
+    settings.setValue(QStringLiteral("training/streak"), streak);
+    settings.setValue(QStringLiteral("training/best"),
+        qMax(streak, settings.value(QStringLiteral("training/best")).toInt()));
+}
+
+int practiceLevel(const QStringList& solved)
+{
+    int counts[2] = {};
+    for (const auto& puzzle : exercises()) {
+        if (puzzle.level() < 2 && solved.contains(QString::fromLatin1(puzzle.fen)))
+            ++counts[puzzle.level()];
+    }
+    return counts[0] < 10 ? 0 : counts[1] < 10 ? 1 : 2;
 }
 
 Record statistics(const QList<QJsonObject>& games)
@@ -111,13 +162,28 @@ public:
         scene_.setTheme(theme);
         scene_.setAnimationEnabled(false);
         auto* layout = new QVBoxLayout(this);
-        auto* view = new BoardView(game_, scene_, this);
+        view_ = new BoardView(game_, scene_, this);
         auto* top = new QHBoxLayout;
         auto* today = new QPushButton(tr("Today"), this);
+        collection_.setObjectName(QStringLiteral("collection"));
+        collection_.setSizeAdjustPolicy(QComboBox::AdjustToMinimumContentsLengthWithIcon);
+        collection_.setMinimumContentsLength(23);
         top->addWidget(&collection_, 1);
         top->addWidget(today);
         layout->addLayout(top);
-        layout->addWidget(view, 1);
+        auto* filters = new QHBoxLayout;
+        levels_.addItems({tr("All levels"), tr("Beginner"), tr("Intermediate"), tr("Advanced")});
+        themes_.addItem(tr("All themes"));
+        for (const auto& puzzle : exercises())
+            if (themes_.findText(puzzle.theme) < 0)
+                themes_.addItem(puzzle.theme);
+        filters->addWidget(&levels_, 1);
+        filters->addWidget(&themes_, 1);
+        auto* guided = new QPushButton(tr("Practise my level"), this);
+        guided->setToolTip(tr("Solve ten puzzles at each level to progress. You can also choose any level."));
+        filters->addWidget(guided);
+        layout->addLayout(filters);
+        layout->addWidget(view_, 1);
         layout->addWidget(&prompt_);
         prompt_.setAlignment(Qt::AlignCenter);
         auto* row = new QHBoxLayout;
@@ -140,77 +206,144 @@ public:
                 game_.finishPromotion(dialog.chosenPiece());
             });
         connect(&game_, &GameController::positionChanged, this, &Practice::check);
-        connect(today, &QPushButton::clicked, this, [this] { select(dailyExercise(QDate::currentDate())); });
-        connect(next, &QPushButton::clicked, this,
-            [this] { select((collection_.currentIndex() + 1) % collection_.count()); });
+        connect(
+            today, &QPushButton::clicked, this, [this] { filter(0, dailyExercise(QDate::currentDate())); });
+        connect(guided, &QPushButton::clicked, this,
+            [this] { filter(practiceLevel(QSettings().value(kSolved).toStringList()) + 1, -1); });
+        connect(next, &QPushButton::clicked, this, [this] {
+            if (collection_.count())
+                selectUnsolved((collection_.currentIndex() + 1) % collection_.count());
+        });
         connect(reset, &QPushButton::clicked, this, &Practice::load);
         connect(clue, &QPushButton::clicked, this, [this] {
-            if (!game_.isGameOver())
-                prompt_.setText(tr("Try %1").arg(line_.at(static_cast<qsizetype>(game_.currentPly()))));
+            const auto ply = static_cast<qsizetype>(game_.currentPly());
+            if (ply < line_.size() && !solved_)
+                prompt_.setText(tr("Try %1").arg(line_.at(ply)));
         });
-        for (const auto& exercise : exercises()) {
-            const int n = collection_.count();
-            const auto turns = QString::fromLatin1(exercise.solution).contains(QChar(u' ')) ? 2 : 1;
-            collection_.addItem(tr("Puzzle %1   ·   Mate in %2").arg(n + 1).arg(turns));
-        }
         connect(&collection_, &QComboBox::currentIndexChanged, this, &Practice::load);
-        select(dailyExercise(QDate::currentDate()));
+        for (auto* box : {&levels_, &themes_})
+            connect(box, &QComboBox::currentIndexChanged, this, [this] { populate(-1); });
+        filter(0, dailyExercise(QDate::currentDate()));
     }
 
 private:
-    void select(int index)
+    void filter(int level, int desired)
     {
-        if (collection_.currentIndex() == index)
-            load();
-        else
-            collection_.setCurrentIndex(index);
+        const QSignalBlocker first(levels_);
+        const QSignalBlocker second(themes_);
+        levels_.setCurrentIndex(level);
+        themes_.setCurrentIndex(0);
+        populate(desired);
     }
+
+    void populate(int desired)
+    {
+        const QSignalBlocker block(collection_);
+        collection_.clear();
+        for (int i = 0; i < exercises().size(); ++i) {
+            const auto& puzzle = exercises().at(i);
+            if ((levels_.currentIndex() && puzzle.level() + 1 != levels_.currentIndex())
+                || (themes_.currentIndex() && puzzle.theme != themes_.currentText()))
+                continue;
+            collection_.addItem(
+                tr("%1   ·   %2   ·   %3").arg(i + 1).arg(puzzle.theme, levels_.itemText(puzzle.level() + 1)),
+                i);
+        }
+        if (desired >= 0) {
+            collection_.setCurrentIndex(collection_.findData(desired));
+            load();
+        } else {
+            selectUnsolved(0);
+        }
+    }
+
+    void selectUnsolved(int start)
+    {
+        const auto solved = QSettings().value(kSolved).toStringList();
+        const int count = collection_.count();
+        int chosen = start;
+        for (int n = 0; n < count; ++n) {
+            const int index = (start + n) % count;
+            if (!solved.contains(
+                    QString::fromLatin1(exercises().at(collection_.itemData(index).toInt()).fen))) {
+                chosen = index;
+                break;
+            }
+        }
+        const QSignalBlocker block(collection_);
+        collection_.setCurrentIndex(chosen);
+        load();
+    }
+
+    const Exercise& current() const { return exercises().at(collection_.currentData().toInt()); }
+
     void load()
     {
-        const auto& exercise = exercises().at(collection_.currentIndex());
+        if (collection_.currentIndex() < 0)
+            return;
+        const auto& exercise = current();
+        solved_ = false;
+        view_->setAttribute(Qt::WA_TransparentForMouseEvents, false);
+        view_->clearMarks();
         line_ = QString::fromLatin1(exercise.solution).split(QChar(u' '));
         game_.setPositionFromFen(QString::fromLatin1(exercise.fen));
         scene_.setFlipped(game_.sideToMove() == chess::Color::Black);
-        prompt_.setText(tr("%1. Find mate in %2.").arg(game_.statusText()).arg(line_.size() == 1 ? 1 : 2));
+        prompt_.setText(tr("%1   ·   %2   ·   Moves to find  %3")
+                .arg(game_.statusText(), exercise.theme)
+                .arg((line_.size() + 1) / 2));
         updateProgress();
     }
+
     void updateProgress()
     {
-        progress_.setText(tr("%1 / %2 solved")
-                .arg(QSettings().value(kSolved).toStringList().size())
-                .arg(exercises().size()));
+        const QSettings settings;
+        progress_.setText(tr("%1 / %2 solved   ·   Streak  %3 d")
+                .arg(settings.value(kSolved).toStringList().size())
+                .arg(exercises().size())
+                .arg(practiceStreak(settings, QDate::currentDate())));
     }
+
     void check()
     {
         const auto ply = static_cast<qsizetype>(game_.currentPly());
-        if (!ply || ply == 2)
+        if (ply % 2 == 0 || solved_)
             return;
-        if (game_.game().terminalReason() == chess::TerminalReason::Checkmate) {
-            const auto key = QString::fromLatin1(exercises().at(collection_.currentIndex()).fen);
-            auto solved = QSettings().value(kSolved).toStringList();
-            if (!solved.contains(key)) {
-                solved.append(key);
-                QSettings().setValue(kSolved, solved);
-            }
-            updateProgress();
-            QStringList played;
-            for (const auto& move : game_.history())
-                played.append(QString::fromStdString(move.san));
-            prompt_.setText(tr("Checkmate!   %1").arg(played.join(QChar(u' '))));
+        const bool mate = game_.game().terminalReason() == chess::TerminalReason::Checkmate;
+        if (!mate && QString::fromStdString(game_.lastMove()->san) != line_.at(ply - 1)) {
+            game_.undo();
+            prompt_.setText(tr("Try again. Look for a different move."));
             return;
         }
-        if (ply == 1 && line_.size() == 3 && QString::fromStdString(game_.lastMove()->san) == line_.first()) {
-            const auto reply = chess::san::parse(game_.position(), line_.at(1).toStdString());
-            if (reply) {
-                game_.selectSquare(reply->from);
-                game_.moveTo(reply->to);
-                prompt_.setText(tr("Forced reply %1. Find checkmate.").arg(line_.at(1)));
-                return;
+        if (!mate && ply < line_.size()) {
+            auto reply = game_.snapshot();
+            if (reply.game.playSan(line_.at(ply).toStdString())) {
+                game_.restore(reply);
+                prompt_.setText(tr("Reply  %1   ·   Find your next move.").arg(line_.at(ply)));
             }
+            return;
         }
-        game_.undo();
-        prompt_.setText(tr("Try again. Look for a forcing check."));
+
+        solved_ = true;
+        view_->setAttribute(Qt::WA_TransparentForMouseEvents);
+        const auto key = QString::fromLatin1(current().fen);
+        QSettings settings;
+        auto solved = settings.value(kSolved).toStringList();
+        if (!solved.contains(key)) {
+            solved.append(key);
+            settings.setValue(kSolved, solved);
+        }
+        recordPractice(settings, QDate::currentDate());
+        updateProgress();
+        QStringList played;
+        for (const auto& move : game_.history())
+            played.append(QString::fromStdString(move.san));
+        prompt_.setText((mate ? tr("Checkmate!   %1") : tr("Solved!   %1")).arg(played.join(QChar(u' '))));
     }
+
+    BoardView* view_;
+    QComboBox levels_;
+    QComboBox themes_;
+    bool solved_ = false;
     GameController game_;
     BoardScene scene_;
     QComboBox collection_;
@@ -231,12 +364,15 @@ void showStatistics(QWidget* parent, const GameArchive& archive)
     const auto record = statistics(archive.entries());
     QMessageBox::information(parent, QObject::tr("Your statistics"),
         QObject::tr("Against the computer\n%1 wins   ·   %2 losses   ·   %3 draws\n\nLocal games completed   "
-                    "%4\nPuzzles solved   %5 / %6\n\nGame totals cover your 50 most recent saves.")
+                    "%4\nPuzzles solved   %5 / %6\nStreak   %7 days   ·   Best   %8 days\n\nGame totals "
+                    "cover your 50 most recent saves.")
             .arg(record.wins)
             .arg(record.losses)
             .arg(record.draws)
             .arg(record.localGames)
             .arg(QSettings().value(kSolved).toStringList().size())
-            .arg(exercises().size()));
+            .arg(exercises().size())
+            .arg(practiceStreak(QSettings(), QDate::currentDate()))
+            .arg(QSettings().value(QStringLiteral("training/best")).toInt()));
 }
 } // namespace cines
