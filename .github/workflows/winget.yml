@@ -30,6 +30,13 @@ jobs:
           $folder = python packaging/winget.py $version $Matches[1] "$PWD/output"
           "MANIFEST=$folder" >> $env:GITHUB_ENV
           "VERSION=$version" >> $env:GITHUB_ENV
+      - name: Ensure the client supports manifest schema 1.12
+        run: |
+          if (!(Get-Command winget -ErrorAction SilentlyContinue) -or
+              [version]((winget --version).TrimStart('v')) -lt [version]'1.12') {
+            Install-Module Microsoft.WinGet.Client -Repository PSGallery -Scope CurrentUser -Force
+            Repair-WinGetPackageManager -Force -Latest
+          }
       - name: Validate, install, launch and uninstall on the temporary runner
         run: |
           $PSNativeCommandUseErrorActionPreference = $true
