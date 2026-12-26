@@ -38,6 +38,7 @@ jobs:
             Repair-WinGetPackageManager -Force -Latest
           }
       - name: Validate, install, launch and uninstall on the temporary runner
+        timeout-minutes: 4
         run: |
           $PSNativeCommandUseErrorActionPreference = $true
           winget --version
@@ -46,7 +47,11 @@ jobs:
           try {
             winget install --manifest "$env:MANIFEST" --scope user --disable-interactivity
             $link = "$env:LOCALAPPDATA\Microsoft\WinGet\Links\cines.exe"
-            $game = Start-Process $link -PassThru
+            # Exercise the same command line as a portable WinGet user.
+            # ShellExecute can block waiting for a desktop on a CI service.
+            Get-Item $link | Format-List FullName,LinkTarget
+            $game = Start-Process -FilePath $link -NoNewWindow -PassThru
+            Write-Host "Checking process $($game.Id)"
             try {
               if (!$game.WaitForInputIdle(30000)) { throw "CINES did not start" }
               Start-Sleep -Seconds 3
@@ -54,7 +59,10 @@ jobs:
               if ($game.HasExited -or $game.MainWindowTitle -ne 'CINES') { throw "No board window" }
               Write-Host "CINES $env:VERSION started successfully"
             } finally {
-              if (!$game.HasExited) { $game.Kill(); $game.WaitForExit() }
+              if (!$game.HasExited) {
+                $game.Kill()
+                if (!$game.WaitForExit(10000)) { throw "CINES did not exit" }
+              }
             }
             winget uninstall --manifest "$env:MANIFEST" --disable-interactivity
             if (Test-Path $link) { throw "WinGet did not remove the portable alias" }
