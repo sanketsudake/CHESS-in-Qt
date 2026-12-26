@@ -51,8 +51,8 @@ public:
     [[nodiscard]] const chess::PlayedMove* lastMove() const { return game_.lastMove(); }
 
     [[nodiscard]] bool isGameOver() const { return terminalReason_ != chess::TerminalReason::None; }
-    [[nodiscard]] bool canUndo() const { return !liveTimed() && game_.canUndo(); }
-    [[nodiscard]] bool canRedo() const { return !liveTimed() && game_.canRedo(); }
+    [[nodiscard]] bool canUndo() const { return !remote_ && !liveTimed() && game_.canUndo(); }
+    [[nodiscard]] bool canRedo() const { return !remote_ && !liveTimed() && game_.canRedo(); }
 
     // True when that side's king is currently attacked, which the board draws
     // differently.
@@ -85,9 +85,16 @@ public:
 
     [[nodiscard]] bool canResign() const
     {
-        return !study_ && !isGameOver() && !computerTurn() && !game_.canRedo() && !pendingPromotion_;
+        return !remote_ && !study_ && !isGameOver() && !computerTurn() && !game_.canRedo()
+            && !pendingPromotion_;
     }
     [[nodiscard]] bool canOfferDraw() const { return canResign() && !options_.computer; }
+
+    [[nodiscard]] bool hasTimeControl() const { return options_.seconds > 0 || remoteTimed_; }
+#ifdef CINES_MULTIPLAYER
+    void showRoom(const chess::Game& game, bool allowMove, const QString& status);
+    void showRoomClock(bool timed, qint64 white, qint64 black);
+#endif
 
 public slots:
     void newGame();
@@ -128,6 +135,9 @@ public slots:
     void goToPly(std::size_t ply);
 
 signals:
+#ifdef CINES_MULTIPLAYER
+    void moveRequested(const QString& uci);
+#endif
     // The board should redraw from scratch: a move, an undo, a new game.
     void positionChanged();
     void engineUnavailable();
@@ -158,6 +168,12 @@ private:
     MatchClock clock_;
     QTimer tick_;
     bool study_ = false;
+    bool remote_ = false;
+    bool remoteTimed_ = false;
+#ifdef CINES_MULTIPLAYER
+    bool allowMove_ = false;
+    QString roomStatus_;
+#endif
     QJsonObject headers_;
     QUuid gameId_ = QUuid::createUuid();
     void setSelection(chess::Square square);

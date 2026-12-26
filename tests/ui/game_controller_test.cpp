@@ -13,6 +13,61 @@ using chess::Color;
 using chess::PieceType;
 using chess::Square;
 
+#ifdef CINES_MULTIPLAYER
+TEST(RoomBoard, UntimedInputWaitsForAuthorityAndLocksLocalActions)
+{
+    GameController controller;
+    chess::Game game;
+    QSignalSpy requests(&controller, &GameController::moveRequested);
+    controller.showRoom(game, true, QStringLiteral("Your move"));
+    controller.selectSquare(Square::E2);
+    EXPECT_TRUE(controller.moveTo(Square::E4));
+    ASSERT_EQ(requests.count(), 1);
+    EXPECT_EQ(requests.first().first().toString(), QStringLiteral("e2e4"));
+    EXPECT_EQ(controller.currentPly(), 0u);
+    controller.selectSquare(Square::D2);
+    EXPECT_FALSE(controller.moveTo(Square::D4));
+    ASSERT_TRUE(game.playUci("e2e4"));
+    controller.showRoom(game, false, QStringLiteral("Opponent to move"));
+    controller.selectSquare(Square::E7);
+    EXPECT_FALSE(controller.moveTo(Square::E5));
+    EXPECT_FALSE(controller.canUndo());
+    EXPECT_FALSE(controller.canRedo());
+    EXPECT_FALSE(controller.resign());
+    EXPECT_FALSE(controller.agreeDraw());
+    controller.goToPly(0);
+    controller.undo();
+    controller.newGame();
+    controller.restore(SavedGame{});
+    EXPECT_FALSE(controller.setPositionFromFen(QStringLiteral("8/4P3/8/8/8/8/8/K6k w - - 0 1")));
+    EXPECT_EQ(controller.currentPly(), 1u);
+    EXPECT_EQ(requests.count(), 1);
+    controller.showRoomClock(true, 60100, 59000);
+    EXPECT_TRUE(controller.hasTimeControl());
+    EXPECT_FALSE(controller.liveTimed());
+    EXPECT_EQ(controller.timeLeft(Color::White), QStringLiteral("01:01"));
+}
+
+TEST(RoomBoard, PromotionChoiceExpiresWithPosition)
+{
+    GameController controller;
+    GameController fixture;
+    ASSERT_TRUE(fixture.setPositionFromFen(QStringLiteral("8/4P3/8/8/8/8/8/K6k w - - 0 1")));
+    QSignalSpy requests(&controller, &GameController::moveRequested);
+    for (bool interrupt : {true, false}) {
+        controller.showRoom(fixture.game(), true, QString());
+        controller.selectSquare(Square::E7);
+        ASSERT_TRUE(controller.moveTo(Square::E8));
+        if (interrupt)
+            controller.showRoom(fixture.game(), false, QString());
+        controller.finishPromotion(PieceType::Knight);
+        EXPECT_EQ(requests.size(), interrupt ? 0 : 1);
+        EXPECT_EQ(controller.currentPly(), 0u);
+    }
+    EXPECT_EQ(requests.first().first().toString(), QStringLiteral("e7e8n"));
+}
+#endif
+
 TEST(GameController, StartsFromTheUsualPositionWithNothingSelected)
 {
     GameController controller;

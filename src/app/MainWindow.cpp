@@ -7,6 +7,9 @@
 #include "GameController.hpp"
 #include "MoveListModel.hpp"
 #include "NewGameDialog.hpp"
+#ifdef CINES_MULTIPLAYER
+#include "NetworkDialog.hpp"
+#endif
 #include "PieceRenderer.hpp"
 #include "PromotionDialog.hpp"
 #include "ReviewPanel.hpp"
@@ -314,6 +317,15 @@ void MainWindow::buildMenus()
     newAction_->setShortcut(QKeySequence::New);
     connect(newAction_, &QAction::triggered, this, &MainWindow::chooseNewGame);
 
+#ifdef CINES_MULTIPLAYER
+    auto* multiplayer = gameMenu->addAction(tr("Private multiplayer…"), this, [this] {
+        if (!controller_->liveTimed() && !controller_->computerTurn())
+            openNetworkGame(this, scene_->theme());
+    });
+    connect(gameMenu, &QMenu::aboutToShow, this, [this, multiplayer] {
+        multiplayer->setEnabled(!controller_->liveTimed() && !controller_->computerTurn());
+    });
+#endif
     gameMenu->addAction(tr("Open PGN…"), QKeySequence::Open, this, &MainWindow::openPgn);
     gameMenu->addAction(tr("Save PGN…"), QKeySequence::Save, this, &MainWindow::savePgn);
     gameMenu->addAction(tr("Recent games…"), this, &MainWindow::openHistory);
