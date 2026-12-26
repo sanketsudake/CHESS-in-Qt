@@ -1,0 +1,83 @@
+name: WinGet
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - 'packaging/winget.py'
+      - '.github/workflows/winget.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Test latest stable Windows release
+    runs-on: windows-2025
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Generate manifests from the published ZIP
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          $release = gh api repos/sanketsudake/CINES/releases/latest | ConvertFrom-Json
+          if ($release.tag_name -notmatch '^v(\d+\.\d+\.\d+)$') { throw "Unexpected release tag" }
+          $version = $Matches[1]
+          $name = "CINES-$version-windows-x64.zip"
+          $zip = $release.assets | Where-Object name -eq $name
+          if ($zip.digest -notmatch '^sha256:([a-f0-9]{64})$') { throw "Missing ZIP digest" }
+          $folder = python packaging/winget.py $version $Matches[1] "$PWD/output"
+          "MANIFEST=$folder" >> $env:GITHUB_ENV
+          "VERSION=$version" >> $env:GITHUB_ENV
+      - name: Ensure the client supports manifest schema 1.12
+        run: |
+          if (!(Get-Command winget -ErrorAction SilentlyContinue) -or
+              [version]((winget --version).TrimStart('v')) -lt [version]'1.12') {
+            Install-Module Microsoft.WinGet.Client -Repository PSGallery -Scope CurrentUser -Force
+            Repair-WinGetPackageManager -Force -Latest
+          }
+      - name: Validate, install, launch and uninstall on the temporary runner
+        timeout-minutes: 4
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          winget --version
+          winget validate --manifest "$env:MANIFEST"
+          # Uninstall queries all configured sources, including the unrelated
+          # Store. Keep this disposable runner on the community source only.
+          winget source remove --name msstore --disable-interactivity
+          winget settings --enable LocalManifestFiles
+          try {
+            winget install --manifest "$env:MANIFEST" --scope user --disable-interactivity
+            # A new terminal picks up the user PATH written by WinGet.
+            # Qt needs the executable and its libraries in the same directory.
+            $env:PATH = "$env:PATH;" + [Environment]::GetEnvironmentVariable('Path', 'User')
+            $exe = (Get-Command cines.exe -CommandType Application).Source
+            Write-Host "Launching $exe"
+            if (!(Test-Path (Join-Path (Split-Path $exe) 'Qt6Core.dll'))) { throw 'Missing Qt' }
+            $game = Start-Process -FilePath $exe -NoNewWindow -PassThru
+            Write-Host "Checking process $($game.Id)"
+            try {
+              if (!$game.WaitForInputIdle(30000)) { throw "CINES did not start" }
+              Start-Sleep -Seconds 3
+              $game.Refresh()
+              if ($game.HasExited -or $game.MainWindowTitle -ne 'CINES') { throw "No board window" }
+              Write-Host "CINES $env:VERSION started successfully"
+            } finally {
+              if (!$game.HasExited) {
+                $game.Kill()
+                if (!$game.WaitForExit(10000)) { throw "CINES did not exit" }
+              }
+            }
+            # A locally installed portable package is registered under its
+            # product code even before the community index lists the ID.
+            winget uninstall --product-code SanketSudake.CINES__DefaultSource --disable-interactivity
+            if (Test-Path $exe) { throw "WinGet did not remove CINES" }
+          } finally {
+            winget settings --disable LocalManifestFiles
+          }
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: winget-manifests
+          path: output/
+          if-no-files-found: error

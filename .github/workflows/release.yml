@@ -216,7 +216,7 @@ jobs:
   macos:
     name: macOS disk image
     needs: [version, test]
-    runs-on: macos-latest
+    runs-on: macos-26-intel
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -230,8 +230,6 @@ jobs:
       # One universal binary rather than a build per architecture. Qt's macOS
       # packages are universal, so this costs one job instead of two and gives
       # the cask a single url and checksum instead of per-architecture blocks.
-      # It also sidesteps the Intel runner question entirely: macos-13 is
-      # retired and macos-14 is being withdrawn.
       - name: Build universal
         run: |
           cmake --preset release \
