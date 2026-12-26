@@ -123,11 +123,17 @@ elseif(WIN32)
 
 else()
   include(GNUInstallDirs)
+  set(desktop_id io.github.sanketsudake.cines)
+  target_compile_definitions(cines PRIVATE CINES_DESKTOP_ID="${desktop_id}")
   install(TARGETS cines RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
   install(FILES "${CMAKE_SOURCE_DIR}/packaging/cines.desktop"
-    DESTINATION ${CMAKE_INSTALL_DATAROOTDIR}/applications)
+    DESTINATION ${CMAKE_INSTALL_DATAROOTDIR}/applications RENAME "${desktop_id}.desktop")
   install(FILES "${CMAKE_SOURCE_DIR}/packaging/cines.png"
-    DESTINATION ${CMAKE_INSTALL_DATAROOTDIR}/icons/hicolor/256x256/apps)
+    DESTINATION ${CMAKE_INSTALL_DATAROOTDIR}/icons/hicolor/256x256/apps RENAME "${desktop_id}.png")
+  install(FILES "${CMAKE_SOURCE_DIR}/packaging/${desktop_id}.metainfo.xml"
+    DESTINATION ${CMAKE_INSTALL_DATAROOTDIR}/metainfo)
+  install(FILES "${CMAKE_SOURCE_DIR}/LICENSE" "${CMAKE_SOURCE_DIR}/NOTICE"
+    DESTINATION ${CMAKE_INSTALL_DATAROOTDIR}/licenses/cines)
 endif()
 
 # The opt-in Specular harness drives the same Qt widgets as the application.

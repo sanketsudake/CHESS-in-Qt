@@ -147,6 +147,18 @@ jobs:
         if: runner.os == 'Windows'
         run: ./packaging/windows.ps1 -BuildDir build/ci -Name CINES-test
 
+      - name: Validate Linux desktop integration
+        if: matrix.verification == 'ON'
+        run: |
+          sudo apt-get install -y --no-install-recommends appstream desktop-file-utils
+          cmake --install build/ci --prefix "$RUNNER_TEMP/cines"
+          cd "$RUNNER_TEMP/cines/share"
+          id=io.github.sanketsudake.cines
+          desktop-file-validate "applications/$id.desktop"
+          appstreamcli validate --no-net "metainfo/$id.metainfo.xml"
+          grep -Fx "Icon=$id" "applications/$id.desktop"
+          test -s "icons/hicolor/256x256/apps/$id.png"
+
       - name: Check session regressions offscreen
         if: matrix.verification == 'ON'
         env:
