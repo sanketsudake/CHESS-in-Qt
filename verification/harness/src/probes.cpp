@@ -11,12 +11,14 @@
 #include <QApplication>
 #include <QClipboard>
 #include <QDir>
+#include <QFile>
 #include <QFileInfo>
 #include <QInputDialog>
 #include <QMessageBox>
 #include <QSettings>
 #include <QSignalSpy>
 #include <QStandardPaths>
+#include <QStatusBar>
 #include <QTest>
 #include <QTimer>
 
@@ -160,7 +162,7 @@ void failedSave(MainWindow& window, GameController& game, const GameArchive& arc
     std::printf("retained=%d recovered=%d\n", retained, recovered);
 }
 
-void customEngine(MainWindow& window, GameController& game)
+void customEngine(MainWindow& window, GameController& game, bool reset)
 {
     const auto path = qEnvironmentVariable("CINES_TEST_ENGINE");
     if (path.isEmpty() || !QFileInfo(path).isExecutable())
@@ -177,6 +179,16 @@ void customEngine(MainWindow& window, GameController& game)
         qFatal("Stockfish did not play");
     const auto id = game.snapshot().id;
     game.newGame();
+    if (reset) {
+        // Only this isolated process sees the second installation on PATH.
+        const auto home = qgetenv("HOME");
+        const auto system = QString::fromUtf8(home) + QStringLiteral("/stockfish");
+        if (!QFile::link(path, system))
+            qFatal("Could not link system Stockfish");
+        qputenv("PATH", home + QDir::listSeparator().toLatin1() + qgetenv("PATH"));
+        QSettings().remove(key);
+    }
+    window.statusBar()->clearMessage();
     QTimer::singleShot(50, [] {
         auto* dialog = qobject_cast<QInputDialog*>(QApplication::activeModalWidget());
         if (!dialog)
@@ -184,9 +196,18 @@ void customEngine(MainWindow& window, GameController& game)
         dialog->accept();
     });
     trigger(window, QStringLiteral("Recent games…"));
-    if (game.snapshot().id != id || QSettings().value(key).toString() != path)
+    if (game.snapshot().id != id || (!reset && QSettings().value(key).toString() != path))
         qFatal("Wrong record or lost setting");
     const auto resumed = game.options().stockfish;
+    if (reset) {
+        const bool system = !resumed.isEmpty() && resumed == Engine::installedStockfish();
+        const bool notice
+            = window.statusBar()->currentMessage().contains(QStringLiteral("system installation"));
+        std::printf("system=%d notice=%d\n", system, notice);
+        return;
+    }
+    if (!window.statusBar()->currentMessage().isEmpty())
+        qFatal("Unexpected fallback notice");
     std::printf("sameEngine=%d builtIn=%d warnings=%lld\n", resumed == path, resumed.isEmpty(),
         static_cast<long long>(warnings.size()));
 }
@@ -205,7 +226,9 @@ int probes(const QString& name, MainWindow& window, GameController& game, const 
     else if (name == QStringLiteral("flip"))
         flip(window, game);
     else if (name == QStringLiteral("engine"))
-        customEngine(window, game);
+        customEngine(window, game, false);
+    else if (name == QStringLiteral("engine-reset"))
+        customEngine(window, game, true);
     else if (name == QStringLiteral("stats")) {
         QTimer::singleShot(50, [] {
             if (auto* box = qobject_cast<QMessageBox*>(QApplication::activeModalWidget()))

@@ -280,7 +280,9 @@ void MainWindow::openHistory()
         const auto path = QSettings().value(QStringLiteral("engine/stockfish")).toString();
         if (saved->options.stockfish.isEmpty())
             statusBar()->showMessage(tr("Stockfish unavailable. Using the built-in opponent."), 5000);
-        else if (!path.isEmpty() && path != saved->options.stockfish)
+        else if (path.isEmpty())
+            statusBar()->showMessage(tr("No Stockfish path selected. Using the system installation."), 5000);
+        else if (path != saved->options.stockfish)
             statusBar()->showMessage(
                 tr("Selected Stockfish unavailable. Using the system installation."), 5000);
     }

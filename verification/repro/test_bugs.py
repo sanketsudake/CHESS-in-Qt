@@ -94,6 +94,10 @@ class Regressions(unittest.TestCase):
     def test_bug9_resume_uses_custom_engine(self):
         self.assertEqual(probe("engine"), "sameEngine=1 builtIn=0 warnings=0")
 
+    @unittest.skipUnless(os.getenv("CINES_TEST_ENGINE"), "Supply a trusted Stockfish")
+    def test_reset_engine_preference_reports_system_fallback(self):
+        self.assertEqual(probe("engine-reset"), "system=1 notice=1")
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
