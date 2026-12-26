@@ -4,11 +4,12 @@
 
 #include <optional>
 #include <string>
+#include <vector>
 
 // Portable Game Notation: the text form of a whole game, which is what
 // "copy game" puts on the clipboard and what other chess software reads.
 //
-// The desktop application imports a single main line in Study.cpp.
+// The desktop application validates variations in Study.cpp.
 namespace chess::pgn {
 
 // The seven tags the PGN standard requires, in the order it requires them.
@@ -21,6 +22,8 @@ struct Tags {
     std::string white = "White";
     std::string black = "Black";
     std::optional<Outcome> adjudication = std::nullopt;
+    // Element zero precedes the first move. Other indices follow that ply.
+    std::vector<std::string> annotations;
 };
 
 // The result token: "1-0", "0-1", "1/2-1/2", or "*" for a game still going.

@@ -230,7 +230,8 @@ TEST(Pgn, WritesTheSevenRequiredTagsAndTheMovetext)
     Game game;
     playAll(game, {"e4", "e5", "Nf3", "Nc6"});
 
-    const std::string text = pgn::serialise(game, pgn::Tags{"Test", "Nowhere", "2026.08.12", "1", "A", "B"});
+    const std::string text
+        = pgn::serialise(game, pgn::Tags{"Test", "Nowhere", "2026.08.12", "1", "A", "B", std::nullopt, {}});
 
     EXPECT_NE(text.find("[Event \"Test\"]"), std::string::npos);
     EXPECT_NE(text.find("[White \"A\"]"), std::string::npos);

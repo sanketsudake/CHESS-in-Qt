@@ -81,16 +81,31 @@ std::string serialise(const Game& game, const Tags& tags)
     bool whiteToMove = start.sideToMove == Color::White;
     std::size_t lineLength = 0;
 
+    std::size_t ply = 0;
+    if (!tags.annotations.empty() && !tags.annotations.front().empty()) {
+        appendToken(text, lineLength, tags.annotations.front());
+    }
+
     for (const PlayedMove& played : game.history()) {
         if (whiteToMove) {
             appendToken(text, lineLength, std::to_string(moveNumber) + ".");
-        } else if (lineLength == 0) {
+        } else if (lineLength == 0 || ply == 0
+            || (ply < tags.annotations.size() && !tags.annotations[ply].empty())) {
             // Black's move opening a line needs the number repeated, or the
             // reader cannot tell which move it is.
             appendToken(text, lineLength, std::to_string(moveNumber) + "...");
         }
 
-        appendToken(text, lineLength, played.san);
+        ++ply;
+        std::string move = played.san;
+        if (ply < tags.annotations.size() && !tags.annotations[ply].empty()) {
+            const auto& note = tags.annotations[ply];
+            if (note.front() != '!' && note.front() != '?') {
+                move += ' ';
+            }
+            move += note;
+        }
+        appendToken(text, lineLength, move);
 
         if (!whiteToMove) {
             ++moveNumber;
