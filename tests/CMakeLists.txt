@@ -64,3 +64,12 @@ if(CINES_BUILD_APP)
     PROPERTIES LABELS ui
     DISCOVERY_TIMEOUT 30)
 endif()
+
+if(CINES_BUILD_MULTIPLAYER)
+  find_package(Qt6 6.8 REQUIRED COMPONENTS Test)
+  add_executable(network_test net/main.cpp net/room_test.cpp net/transport_test.cpp)
+  target_link_libraries(network_test PRIVATE cines_network cines_warnings Qt6::Test GTest::gtest)
+  add_dependencies(network_test cines-roomd)
+  target_compile_definitions(network_test PRIVATE CINES_ROOMD_PATH="$<TARGET_FILE:cines-roomd>")
+  gtest_discover_tests(network_test PROPERTIES LABELS multiplayer DISCOVERY_TIMEOUT 30)
+endif()

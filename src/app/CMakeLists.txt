@@ -84,6 +84,11 @@ target_link_libraries(cines_app PUBLIC
   Qt6::SvgWidgets
 )
 
+if(CINES_BUILD_MULTIPLAYER)
+  target_sources(cines_app PRIVATE NetworkDialog.cpp NetworkDialog.hpp)
+  target_link_libraries(cines_app PUBLIC cines_network)
+endif()
+
 target_link_libraries(cines_app PRIVATE cines_warnings)
 
 target_compile_definitions(cines_app PUBLIC

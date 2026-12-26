@@ -46,6 +46,31 @@ GameController::GameController(QObject* parent)
     });
 }
 
+#ifdef CINES_MULTIPLAYER
+// A room board only projects committed positions. All input paths meet at
+// playBoardMove, including drag, keyboard moves and the promotion dialog.
+void GameController::showRoom(const chess::Game& game, bool allowMove, const QString& status)
+{
+    remote_ = true;
+    allowMove_ = allowMove;
+    roomStatus_ = status;
+    options_ = {};
+    finish_ = chess::TerminalReason::None;
+    pendingPromotion_.reset();
+    game_ = game;
+    refreshAfterPositionChange(false);
+}
+
+void GameController::showRoomClock(bool timed, qint64 white, qint64 black)
+{
+    if (remote_) {
+        remoteTimed_ = timed;
+        clock_.reset({white, black}, 0);
+        emit clockChanged();
+    }
+}
+#endif
+
 void GameController::newGame()
 {
     startMatch({});
@@ -53,6 +78,8 @@ void GameController::newGame()
 
 void GameController::startMatch(const MatchOptions& options)
 {
+    if (remote_)
+        return;
     gameId_ = QUuid::createUuid();
     headers_ = {};
     study_ = false;
@@ -67,6 +94,8 @@ void GameController::startMatch(const MatchOptions& options)
 
 bool GameController::setPositionFromFen(const QString& text)
 {
+    if (remote_)
+        return false;
     chess::fen::ParseResult result = chess::fen::parse(text.trimmed().toStdString());
     if (const auto* failure = std::get_if<chess::fen::ParseError>(&result)) {
         lastPositionError_ = QString::fromStdString(failure->message);
@@ -102,6 +131,10 @@ bool GameController::setPositionFromFen(const QString& text)
 
 void GameController::selectSquare(chess::Square square)
 {
+#ifdef CINES_MULTIPLAYER
+    if (remote_ && !allowMove_)
+        return;
+#endif
     // Picking up a piece is only meaningful for the side to move, and only
     // when it has somewhere to go. Anything else is a click on the board.
     if (!chess::isValid(square) || isGameOver() || computerTurn()) {
@@ -199,6 +232,18 @@ void GameController::finishPromotion(chess::PieceType piece)
 
 bool GameController::playBoardMove(const chess::Move& move)
 {
+#ifdef CINES_MULTIPLAYER
+    if (remote_) {
+        if (!allowMove_ || !game_.legalMoves().contains(move.from, move.to, move.promotion)) {
+            emit illegalMoveAttempted(move.from, move.to);
+            return false;
+        }
+        clearSelection();
+        allowMove_ = false;
+        emit moveRequested(QString::fromStdString(move.toUci()));
+        return true;
+    }
+#endif
     // Replaying the next move in a study is navigation. Matching includes
     // the promotion choice and preserves the rest of the line and its score.
     if (study_ && game_.canRedo() && history()[currentPly()].move == move) {
@@ -254,6 +299,8 @@ SavedGame GameController::snapshot() const
 
 void GameController::restore(const SavedGame& saved)
 {
+    if (remote_)
+        return;
     study_ = saved.study;
     finish_ = saved.finish;
     headers_ = saved.headers;
@@ -356,7 +403,7 @@ void GameController::redo()
 
 void GameController::goToPly(std::size_t ply)
 {
-    if (liveTimed() || ply == currentPly() || ply > history().size())
+    if (remote_ || liveTimed() || ply == currentPly() || ply > history().size())
         return;
     beginReview();
     if (!game_.goToPly(ply)) {
@@ -417,6 +464,10 @@ QString GameController::timeoutText(chess::Outcome outcome)
 
 QString GameController::statusText() const
 {
+#ifdef CINES_MULTIPLAYER
+    if (remote_)
+        return roomStatus_;
+#endif
     switch (terminalReason_) {
     case chess::TerminalReason::Resignation:
         return tr("%1 resigned — %2 wins")

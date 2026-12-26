@@ -3,3 +3,5 @@
 /spec/states/
 /spec/*_TTrace_*
 /repro/__pycache__/
+/multiplayer/__pycache__/
+/multiplayer/spec/output/

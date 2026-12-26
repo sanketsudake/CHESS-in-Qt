@@ -3,6 +3,10 @@
 The [regression summary](summary.md) covers the [v1.5.0 audit](confirmed-bugs.md) and six follow-up cases.
 The tests check the repaired behavior.
 
+See the [CINES 2.0 release plan](multiplayer/release-plan.md) and [multiplayer checks](multiplayer/summary.md).
+The room tests capture two implementation traces and keep the synthetic example separate.
+The nine traces below come from the local application.
+
 The [Specular workflow](https://github.com/specular-org/Specular/blob/cd680abbdaba0530832c9b07b511fc2371943169/skills/workflow-overview.md) was run phase by phase.
 This directory contains a TLA+ model, nine Qt event traces, a recorder and application tests.
 

@@ -182,7 +182,7 @@ void BoardView::keyPressEvent(QKeyEvent* event)
     }
     event->accept();
     if (key == Qt::Key_T) {
-        const auto message = controller_.options().seconds > 0
+        const auto message = controller_.hasTimeControl()
             ? tr("White %1. Black %2. %3")
                   .arg(controller_.timeLeft(chess::Color::White), controller_.timeLeft(chess::Color::Black),
                       controller_.statusText())
