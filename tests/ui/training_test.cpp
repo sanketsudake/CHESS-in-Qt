@@ -141,6 +141,34 @@ TEST(Training, RecordsResultsIncludingOldSavesButSkipsStudiesAndUnfinishedGames)
     EXPECT_EQ(record.localGames, 1);
 }
 
+TEST(Training, ExcludesPastedResultsAndCorrectsOldTimeoutWins)
+{
+    QTemporaryDir temp;
+    GameArchive archive(temp.filePath(QStringLiteral("games.json")));
+    GameController game;
+    ASSERT_TRUE(game.setPositionFromFen(QStringLiteral("4k3/8/8/8/8/8/8/4K3 w - - 0 1")));
+    ASSERT_TRUE(archive.save(game.snapshot()));
+    EXPECT_EQ(statistics(archive.entries()).localGames, 0);
+
+    ASSERT_TRUE(game.setPositionFromFen(QStringLiteral("4k3/8/8/8/8/8/8/R3K3 w - - 0 1")));
+    auto state = game.snapshot();
+    state.options.seconds = 60;
+    state.options.computer = chess::Color::Black;
+    state.remaining = {0, 60000};
+    game.restore(state);
+    ASSERT_TRUE(archive.save(game.snapshot()));
+    auto old = archive.entries().first();
+    old.insert(QStringLiteral("outcome"), static_cast<int>(chess::Outcome::BlackWins));
+    EXPECT_EQ(statistics({old}).draws, 1);
+
+    state = SavedGame{};
+    state.options.seconds = 60;
+    state.remaining = {0, 60000};
+    game.restore(state);
+    ASSERT_TRUE(archive.save(game.snapshot()));
+    EXPECT_EQ(statistics(archive.entries()).localGames, 1);
+}
+
 TEST(Training, BoardRetriesThenPlaysTheForcedReplyAndRecordsMate)
 {
     const auto key = QStringLiteral("training/solved");

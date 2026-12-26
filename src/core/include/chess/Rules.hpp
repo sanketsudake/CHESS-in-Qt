@@ -18,6 +18,7 @@ enum class TerminalReason : std::uint8_t {
     FiftyMoveRule,
     ThreefoldRepetition,
     TimeForfeit,
+    TimeoutDraw,
     InsufficientMaterial,
 };
 
@@ -64,10 +65,11 @@ struct Material {
 // True when the side to move is in check.
 [[nodiscard]] bool isInCheck(const Position& position);
 
-// Neither side has the material to force mate: king against king, king and a
-// single minor piece against king, or king and bishop against king and bishop
-// with both bishops on squares of the same colour.
+// Material alone rules out mate for both players, even with cooperation.
 [[nodiscard]] bool hasInsufficientMaterial(const Position& position);
+
+// The side to move ran out of time. Only the opponent needs mating material.
+[[nodiscard]] TerminalReason timeoutReason(const Position& position);
 
 // Why this position is terminal, considering only what a single position can
 // show. Threefold repetition needs the move history, so it is Game's job and

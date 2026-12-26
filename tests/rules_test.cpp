@@ -160,6 +160,25 @@ TEST(InsufficientMaterial, BishopsOnTheSameColourOfSquareCanNeverMeet)
     EXPECT_FALSE(hasInsufficientMaterial(mustParse("2b1k3/8/8/8/8/8/8/2B1K3 w - - 0 1")));
 }
 
+TEST(InsufficientMaterial, AllBishopsOnOneColourIncludingPromotions)
+{
+    EXPECT_TRUE(hasInsufficientMaterial(mustParse("B3k3/8/8/8/8/8/8/3BK3 b - - 0 1")));
+    EXPECT_TRUE(hasInsufficientMaterial(mustParse("B3k3/8/2b5/8/8/8/8/3BK3 b - - 0 1")));
+    EXPECT_FALSE(hasInsufficientMaterial(mustParse("B3k3/8/8/8/8/8/8/2B1K3 b - - 0 1")));
+    EXPECT_FALSE(hasInsufficientMaterial(mustParse("B3k3/8/8/8/8/8/4P3/3BK3 b - - 0 1")));
+}
+
+TEST(Timeout, OnlyTheOpponentNeedsMatingMaterial)
+{
+    EXPECT_EQ(timeoutReason(mustParse("4k3/8/8/8/8/8/8/R3K3 w - - 0 1")), TerminalReason::TimeoutDraw);
+    EXPECT_EQ(timeoutReason(mustParse("4k3/8/8/8/8/8/8/R3K3 b - - 0 1")), TerminalReason::TimeForfeit);
+    EXPECT_EQ(timeoutReason(mustParse("3bk3/8/8/8/8/8/8/4K2R w - - 0 1")), TerminalReason::TimeoutDraw);
+    EXPECT_EQ(timeoutReason(mustParse("3nk3/8/8/8/8/8/8/4K2Q w - - 0 1")), TerminalReason::TimeoutDraw);
+    EXPECT_EQ(timeoutReason(mustParse("3nk3/8/8/8/8/8/8/4K2R w - - 0 1")), TerminalReason::TimeForfeit);
+    EXPECT_EQ(timeoutReason(mustParse("3bk3/8/8/8/8/8/4P3/4K3 w - - 0 1")), TerminalReason::TimeForfeit);
+    EXPECT_EQ(timeoutReason(mustParse("2nnk3/8/8/8/8/8/8/4K3 w - - 0 1")), TerminalReason::TimeForfeit);
+}
+
 TEST(InsufficientMaterial, AnyPawnRookOrQueenIsEnough)
 {
     EXPECT_FALSE(hasInsufficientMaterial(mustParse("4k3/8/8/8/8/8/4P3/4K3 w - - 0 1")));

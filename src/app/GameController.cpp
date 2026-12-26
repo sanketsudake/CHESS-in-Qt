@@ -313,7 +313,7 @@ void GameController::refreshAfterPositionChange(bool notify)
     engine_.cancel();
     terminalReason_ = game_.terminalReason();
     if (liveTimed() && clock_.left(sideToMove()) == 0) {
-        terminalReason_ = chess::TerminalReason::TimeForfeit;
+        terminalReason_ = chess::timeoutReason(position());
         pendingPromotion_.reset();
     }
     if (liveTimed()) {
@@ -348,6 +348,8 @@ bool GameController::isInCheck(chess::Color color) const
 QString GameController::statusText() const
 {
     switch (terminalReason_) {
+    case chess::TerminalReason::TimeoutDraw:
+        return tr("Time is up — draw by insufficient mating material");
     case chess::TerminalReason::TimeForfeit:
         return tr("Time is up — %1 wins").arg(describeColor(chess::opposite(sideToMove())));
     case chess::TerminalReason::Checkmate:
@@ -388,7 +390,8 @@ QString GameController::fen() const
 QString GameController::pgn() const
 {
     chess::pgn::Tags tags;
-    if (terminalReason_ == chess::TerminalReason::TimeForfeit)
+    if (terminalReason_ == chess::TerminalReason::TimeForfeit
+        || terminalReason_ == chess::TerminalReason::TimeoutDraw)
         tags.adjudication = outcome();
     if (options_.computer) {
         auto& name = *options_.computer == chess::Color::White ? tags.white : tags.black;

@@ -8,6 +8,7 @@
 
 #include <QComboBox>
 #include <QDialog>
+#include <QJsonArray>
 #include <QLabel>
 #include <QMessageBox>
 #include <QPushButton>
@@ -67,6 +68,11 @@ Record statistics(const QList<QJsonObject>& games)
         if (entry.value(QStringLiteral("study")).toBool()
             || entry.value(QStringLiteral("result")).toString().isEmpty())
             continue;
+        // A pasted terminal position has no played moves. A timed game
+        // can legitimately end before White moves.
+        const bool timed = entry.value(QStringLiteral("seconds")).toInt() > 0;
+        if (!timed && entry.value(QStringLiteral("moves")).toArray().isEmpty())
+            continue;
         const int side = entry.value(QStringLiteral("computer")).toInt(-1);
         if (side < 0) {
             ++record.localGames;
@@ -75,7 +81,11 @@ Record statistics(const QList<QJsonObject>& games)
         // Games saved before v1.5 contain only a translated status message.
         // Recover their result from moves and clocks instead of parsing display text.
         int outcome = entry.value(QStringLiteral("outcome")).toInt(-1);
-        if (outcome < 0) {
+        // Older versions awarded every flag fall to the other player.
+        const bool flagged = timed
+            && (entry.value(QStringLiteral("white")).toInteger(-1) == 0
+                || entry.value(QStringLiteral("black")).toInteger(-1) == 0);
+        if (outcome < 0 || flagged) {
             const auto saved = GameArchive::decode(entry);
             if (!saved)
                 continue;

@@ -54,6 +54,26 @@ TEST(GameClock, FlagFallStopsPlayAndSetsPgnResult)
     EXPECT_FALSE(game.isGameOver());
 }
 
+TEST(GameClock, BareKingCannotWinOnTime)
+{
+    GameController game;
+    ASSERT_TRUE(game.setPositionFromFen(QStringLiteral("4k3/8/8/8/8/8/8/R3K3 w - - 0 1")));
+    auto state = game.snapshot();
+    state.options.seconds = 60;
+    state.remaining = {80, 60000};
+    QSignalSpy end(&game, &GameController::gameOver);
+    game.restore(state);
+    ASSERT_TRUE(end.wait(2000));
+    EXPECT_EQ(end.first().first().value<chess::Outcome>(), chess::Outcome::Draw);
+    EXPECT_EQ(game.outcome(), chess::Outcome::Draw);
+    EXPECT_TRUE(game.statusText().contains(QStringLiteral("draw")));
+    EXPECT_TRUE(game.pgn().contains(QStringLiteral("[Result \"1/2-1/2\"]")));
+    EXPECT_EQ(game.snapshot().outcome(), chess::Outcome::Draw);
+    GameController reopened;
+    reopened.restore(game.snapshot());
+    EXPECT_EQ(reopened.outcome(), chess::Outcome::Draw);
+}
+
 TEST(GameArchive, AtomicSaveRetainsMovesAndHistoryCursor)
 {
     QTemporaryDir temp;

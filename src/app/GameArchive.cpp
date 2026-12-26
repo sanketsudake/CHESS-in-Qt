@@ -48,7 +48,7 @@ chess::Outcome SavedGame::outcome() const
     auto reason = game.terminalReason();
     if (reason == chess::TerminalReason::None && options.seconds > 0
         && remaining[static_cast<std::size_t>(player)] == 0)
-        reason = chess::TerminalReason::TimeForfeit;
+        reason = chess::timeoutReason(game.position());
     return chess::outcomeFor(reason, player);
 }
 
