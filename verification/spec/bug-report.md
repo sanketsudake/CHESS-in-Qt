@@ -1,0 +1,40 @@
+# Model-checking results
+
+The five traces matched all 24 observed states.
+TLC completed breadth-first search in all configurations with zero states left on the queue.
+Each hunt checks the structural invariants and one additional property.
+The reported counts cover distinct states per run and overlap across configurations.
+
+| Configuration | States | Depth | First counterexample after Start |
+|---|---:|---:|---|
+| MC | 28 | 7 | None |
+| MC_hunt_history | 78 | 12 | Open → Timeout → Rematch → Accept |
+| MC_hunt_clock | 28 | 7 | Spend → Paste → Open → Accept |
+| MC_hunt_review | 78 | 12 | Play → Timeout → Review |
+| MC_hunt_import | 78 | 12 | Timeout |
+
+- **FinalIsDurable** fails when a stale selection replaces a finished entry with a live one.
+- **NoTimeRefund** fails when the clock returns to fresh after the player spent time.
+  The recorded session adds e4 before the shortest model example.
+- **ReviewKeepsResult** fails because the complete PGN loses its result after stepping back.
+- **FinishedReopens** fails when the first clock expires before any moves.
+
+Each violation maps to an observed consumer outcome in [the confirmation report](../confirmed-bugs.md).
+These are Specular Case C results.
+TLC used continued checking to exhaust the remaining states after each counterexample.
+The runner inspects invariant diagnostics even when TLC prints a success footer.
+Simulation was unnecessary because all searches finished.
+Deadlock checks were disabled for the deliberately finite prefixes.
+The study makes no liveness claim.
+
+## Controls
+
+An intentionally inconsistent archive assignment in a temporary copy failed replay with `Temporal property TraceMatched was violated.`
+The original input was unchanged.
+
+Four separate model-only experiments removed the corresponding violation.
+Rejecting a stale choice after a flag left 42 states.
+Saving the clock on paste left 20.
+Keeping the reviewed result and accepting a finished empty line each left 78.
+These checks isolate causes within the model.
+They do not validate a production repair.
