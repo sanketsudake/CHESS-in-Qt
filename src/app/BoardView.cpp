@@ -35,6 +35,10 @@ BoardView::BoardView(GameController& controller, BoardScene& scene, QWidget* par
 
     connect(&controller, &GameController::positionChanged, this, &BoardView::clearMarks);
     connect(&scene, &BoardScene::draggedPieceInvalidated, this, &BoardView::cancelDrag);
+    connect(&scene, &BoardScene::orientationChanged, this, [this] {
+        cancelDrag();
+        markFrom_ = chess::Square::None;
+    });
 }
 
 QSize BoardView::sizeHint() const

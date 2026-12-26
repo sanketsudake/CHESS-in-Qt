@@ -173,6 +173,7 @@ void BoardScene::setFlipped(bool flipped)
     // Flipping does move every piece, so this one has to rebuild.
     rebuildPieces();
     redrawBoardDecoration();
+    emit orientationChanged();
 }
 
 void BoardScene::noteMovePlayed(const chess::Move& move)

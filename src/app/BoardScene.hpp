@@ -64,6 +64,10 @@ public:
     [[nodiscard]] bool isAnimationEnabled() const { return animationEnabled_; }
 
 signals:
+    // A press can precede the drag threshold. Its screen coordinates are
+    // invalid after a flip even if no piece had been lifted.
+    void orientationChanged();
+
     // A rebuild has deleted every piece item, including any the view had
     // picked up. Whoever is dragging must let go.
     void draggedPieceInvalidated();
