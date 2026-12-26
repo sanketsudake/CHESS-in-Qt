@@ -16,6 +16,68 @@ namespace {
 
 using chess::Square;
 
+TEST(BoardView, KeyboardPlayUsesTheSameSquaresInEitherOrientation)
+{
+    for (bool flip : {false, true}) {
+        GameController game;
+        BoardScene scene(game);
+        scene.setFlipped(flip);
+        BoardView view(game, scene);
+        view.show();
+        view.focusBoard();
+        EXPECT_TRUE(view.accessibleDescription().contains(QStringLiteral("e2 White pawn")));
+        QTest::keyClick(&view, Qt::Key_Space);
+        EXPECT_EQ(game.selectedSquare(), Square::E2);
+        const auto up = flip ? Qt::Key_Down : Qt::Key_Up;
+        QTest::keyClick(&view, up);
+        QTest::keyClick(&view, up);
+        EXPECT_TRUE(view.accessibleDescription().contains(QStringLiteral("e4 empty")));
+        EXPECT_TRUE(view.accessibleDescription().contains(QStringLiteral("Legal destination")));
+        QTest::keyClick(&view, Qt::Key_Return);
+        ASSERT_EQ(game.currentPly(), 1U);
+        EXPECT_EQ(game.game().lastMove()->san, "e4");
+        EXPECT_TRUE(view.accessibleDescription().contains(QStringLiteral("Last move e4")));
+        QTest::keyClick(&view, Qt::Key_T);
+        EXPECT_TRUE(view.accessibleDescription().contains(QStringLiteral("Untimed")));
+        view.focusBoard();
+        QTest::keyClick(&view, Qt::Key_Space);
+        EXPECT_EQ(game.selectedSquare(), Square::E7);
+        QTest::keyClick(&view, Qt::Key_Escape);
+        EXPECT_EQ(game.selectedSquare(), Square::None);
+        EXPECT_TRUE(view.accessibleDescription().contains(QStringLiteral("F6")));
+    }
+}
+
+TEST(BoardView, KeyboardCannotEditAReadOnlyPreviewOrLeaveTheBoard)
+{
+    GameController game;
+    BoardScene scene(game);
+    BoardView view(game, scene);
+    view.show();
+    view.focusBoard();
+    for (int i = 0; i < 10; ++i)
+        QTest::keyClick(&view, Qt::Key_Left);
+    EXPECT_TRUE(view.accessibleDescription().contains(QStringLiteral("a2 White pawn")));
+    view.setAttribute(Qt::WA_TransparentForMouseEvents);
+    view.focusBoard();
+    QTest::keyClick(&view, Qt::Key_Space);
+    EXPECT_EQ(game.selectedSquare(), Square::None);
+}
+
+TEST(BoardView, ClockAnnouncementReportsBothTimesOnDemand)
+{
+    GameController game;
+    MatchOptions options;
+    options.seconds = 165;
+    game.startMatch(options);
+    BoardScene scene(game);
+    BoardView view(game, scene);
+    view.focusBoard();
+    QTest::keyClick(&view, Qt::Key_T);
+    EXPECT_TRUE(view.accessibleDescription().contains(QStringLiteral("White ")));
+    EXPECT_TRUE(view.accessibleDescription().contains(QStringLiteral("Black 02:45")));
+}
+
 TEST(BoardView, FlipCancelsPressesBeforeAndAfterDragThreshold)
 {
     GameController game;

@@ -1,3 +1,4 @@
+#include "BoardView.hpp"
 #include "CapturedTray.hpp"
 #include "GameController.hpp"
 #include "MainWindow.hpp"
@@ -8,8 +9,12 @@
 #include "chess/San.hpp"
 
 #include <QAction>
+#include <QApplication>
 #include <QLayout>
+#include <QMessageBox>
 #include <QTableView>
+#include <QTest>
+#include <QTimer>
 
 #include <gtest/gtest.h>
 
@@ -21,6 +26,48 @@ namespace {
 
 using chess::Color;
 using chess::Square;
+
+TEST(PlayingControls, DecliningResignationOrADrawLeavesTheGameActive)
+{
+    MainWindow window;
+    auto* controller = window.findChild<GameController*>();
+    ASSERT_NE(controller, nullptr);
+    for (const auto& id : {QStringLiteral("offerDraw"), QStringLiteral("resign")}) {
+        auto* action = window.findChild<QAction*>(id);
+        ASSERT_NE(action, nullptr);
+        ASSERT_TRUE(action->isEnabled());
+        bool asked = false;
+        QTimer::singleShot(0, &window, [&asked] {
+            auto* prompt = qobject_cast<QMessageBox*>(QApplication::activeModalWidget());
+            ASSERT_NE(prompt, nullptr);
+            asked = true;
+            prompt->reject();
+        });
+        action->trigger();
+        EXPECT_TRUE(asked);
+        EXPECT_FALSE(controller->isGameOver());
+    }
+}
+
+TEST(PlayingControls, ArrowKeysResumeReplayAfterEscape)
+{
+    MainWindow window;
+    window.show();
+    auto* controller = window.findChild<GameController*>();
+    auto* board = window.findChild<BoardView*>();
+    ASSERT_TRUE(controller && board);
+    controller->selectSquare(Square::E2);
+    ASSERT_TRUE(controller->moveTo(Square::E4));
+    window.activateWindow();
+    QApplication::processEvents();
+    QTest::keyClick(&window, Qt::Key_F6);
+    QTest::keyClick(board, Qt::Key_Left);
+    EXPECT_EQ(controller->currentPly(), 1U);
+    EXPECT_TRUE(board->accessibleDescription().contains(QStringLiteral("d7 Black pawn")));
+    QTest::keyClick(board, Qt::Key_Escape);
+    QTest::keyClick(board, Qt::Key_Left);
+    EXPECT_EQ(controller->currentPly(), 0U);
+}
 
 void playAll(GameController& controller, const std::vector<std::string>& sanMoves);
 

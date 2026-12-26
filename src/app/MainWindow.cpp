@@ -148,6 +148,7 @@ QWidget* MainWindow::buildSidePanel()
 
     moveListModel_ = new MoveListModel(*controller_, this);
     moveListView_ = new QTableView(panel);
+    moveListView_->setAccessibleName(tr("Game moves"));
     moveListView_->setModel(moveListModel_);
     moveListView_->setSelectionBehavior(QAbstractItemView::SelectItems);
     moveListView_->setSelectionMode(QAbstractItemView::SingleSelection);
@@ -318,6 +319,30 @@ void MainWindow::buildMenus()
     gameMenu->addAction(tr("Recent games…"), this, &MainWindow::openHistory);
     gameMenu->addSeparator();
 
+    auto confirm = [this](const QString& title, const QString& prompt) {
+        QMessageBox box(QMessageBox::Question, title, prompt, QMessageBox::Yes | QMessageBox::No, this);
+        box.setDefaultButton(QMessageBox::No);
+        connect(controller_, &GameController::positionChanged, &box, &QDialog::reject);
+        return box.exec() == QMessageBox::Yes;
+    };
+    resignAction_ = gameMenu->addAction(tr("Resign…"), this, [this, confirm] {
+        const auto prompt = controller_->sideToMove() == chess::Color::White
+            ? tr("Resign as White? Black will win.")
+            : tr("Resign as Black? White will win.");
+        if (confirm(tr("Resign"), prompt))
+            controller_->resign();
+    });
+    drawAction_ = gameMenu->addAction(tr("Offer draw…"), this, [this, confirm] {
+        const auto prompt = controller_->sideToMove() == chess::Color::White
+            ? tr("White offers a draw. Does Black accept?")
+            : tr("Black offers a draw. Does White accept?");
+        if (confirm(tr("Draw offer"), prompt))
+            controller_->agreeDraw();
+    });
+    drawAction_->setObjectName(QStringLiteral("offerDraw"));
+    resignAction_->setObjectName(QStringLiteral("resign"));
+    gameMenu->addSeparator();
+
     undoAction_ = gameMenu->addAction(tr("&Undo"));
     undoAction_->setShortcut(QKeySequence::Undo);
     connect(undoAction_, &QAction::triggered, controller_, &GameController::undo);
@@ -377,6 +402,7 @@ void MainWindow::buildMenus()
     training->addAction(tr("Clear board marks"), QKeySequence(Qt::Key_Escape), view_, &BoardView::clearMarks);
     QMenu* viewMenu = menuBar()->addMenu(tr("&View"));
 
+    viewMenu->addAction(tr("Keyboard play"), QKeySequence(Qt::Key_F6), view_, &BoardView::focusBoard);
     flipAction_ = viewMenu->addAction(tr("&Flip Board"));
     flipAction_->setShortcut(QKeySequence(Qt::Key_F));
     flipAction_->setCheckable(true);
@@ -518,6 +544,8 @@ void MainWindow::onPositionChanged()
 
     const bool available
         = !controller_->liveTimed() && (!controller_->computerTurn() || controller_->canRedo());
+    resignAction_->setEnabled(controller_->canResign());
+    drawAction_->setEnabled(controller_->canOfferDraw());
     studyAction_->setEnabled(available);
     openingsAction_->setEnabled(available);
     editorAction_->setEnabled(available);
