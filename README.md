@@ -49,10 +49,30 @@ You can also reopen a game that ended on time before the first move.
 Use **Save PGN** to write the game to a new file.
 
 **Hint** suggests a legal move with Stockfish when available or the built-in opponent.
-**Review move** compares the last move with alternatives using a local three-ply search.
-Its estimates are approximate.
+**Review move** compares the last move with alternatives.
 CINES recognises 22 common opening lines.
 Assistance is disabled during live timed games.
+
+### Analyse a game
+
+Choose **Analyse game** beside the board or in the **Training** menu.
+CINES reviews the entire recorded line, even if you opened a PGN at its first move.
+Select a point on the graph or a row in the table to see the position after that move.
+Positive scores favour White.
+Negative scores favour Black.
+Use **Next blunder** to jump to a large loss, then **Show best move** to compare the two positions.
+Closing the window stops the analysis and leaves the original game unchanged.
+
+![CINES game analysis with a selected queen blunder](screenshot/analysis.png)
+
+Both review tools use the built-in three-ply search.
+They follow captures, promotions and replies to check for up to three extra plies.
+The scores are estimates and can miss deeper tactics.
+A mistake costs at least one pawn compared with the best move found.
+A blunder costs at least three.
+Each player's estimated accuracy is the mean of `100 × exp(−loss in pawns / 3)` over their moves.
+An equally good move earns 100 points.
+A loss of three pawns earns about 37.
 
 ## Practice and teach
 

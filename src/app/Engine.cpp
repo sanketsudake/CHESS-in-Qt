@@ -1,11 +1,13 @@
 #include "Engine.hpp"
 
 #include "chess/Fen.hpp"
+#include "chess/San.hpp"
 
 #include <QElapsedTimer>
 #include <QFileInfo>
 #include <QFutureWatcher>
 #include <QProcess>
+#include <QPromise>
 #include <QRandomGenerator>
 #include <QSettings>
 #include <QStandardPaths>
@@ -13,6 +15,8 @@
 
 #include <algorithm>
 #include <array>
+#include <cmath>
+#include <utility>
 
 namespace cines {
 namespace {
@@ -37,24 +41,42 @@ int value(const chess::Position& pos)
     return score;
 }
 
-int evaluate(const chess::Position& pos, int depth, int alpha, int beta, const std::atomic_bool& cancelled)
+template<typename Cancelled>
+int evaluate(
+    const chess::Position& pos, int depth, int extra, int alpha, int beta, const Cancelled& cancelled)
 {
     const auto moves = chess::generateLegalMoves(pos);
     if (moves.empty()) {
-        return chess::isInCheck(pos) ? -kMate - depth : 0;
+        return chess::isInCheck(pos) ? -kMate - depth - extra : 0;
     }
     if (pos.halfmoveClock >= 100 || chess::hasInsufficientMaterial(pos)) {
         return 0;
     }
+    // A search ending halfway through an exchange can report a free piece
+    // that is immediately recaptured. Extend tactical lines during review.
+    bool tacticalOnly = false;
     if (depth == 0) {
-        return value(pos);
+        if (extra == 0)
+            return value(pos);
+        tacticalOnly = !chess::isInCheck(pos);
+        if (tacticalOnly) {
+            alpha = std::max(alpha, value(pos));
+            if (alpha >= beta)
+                return alpha;
+        }
+        --extra;
+    } else {
+        --depth;
     }
     for (const auto& move : moves) {
-        if (cancelled) {
+        if (cancelled()) {
             return 0;
         }
+        if (tacticalOnly && move.kind != chess::MoveKind::Capture && move.kind != chess::MoveKind::EnPassant
+            && move.promotion == chess::PieceType::None)
+            continue;
         const auto next = chess::applyMove(pos, move);
-        alpha = std::max(alpha, -evaluate(next, depth - 1, -beta, -alpha, cancelled));
+        alpha = std::max(alpha, -evaluate(next, depth, extra, -beta, -alpha, cancelled));
         if (alpha >= beta) {
             break;
         }
@@ -62,8 +84,9 @@ int evaluate(const chess::Position& pos, int depth, int alpha, int beta, const s
     return alpha;
 }
 
-Suggestion localMove(const chess::Position& pos, Level level, const std::atomic_bool& cancelled,
-    std::optional<chess::Move> compare)
+template<typename Cancelled>
+Suggestion localMove(const chess::Position& pos, Level level, const Cancelled& cancelled,
+    std::optional<chess::Move> compare, bool playedDraw = false)
 {
     const auto moves = chess::generateLegalMoves(pos);
     constexpr std::array<int, 4> noise{350, 65, 15, 4};
@@ -73,12 +96,18 @@ Suggestion localMove(const chess::Position& pos, Level level, const std::atomic_
     int compared = -kInfinity;
     chess::Move choice;
     for (const auto& move : moves) {
-        if (cancelled) {
+        if (cancelled()) {
             return {};
         }
         const auto next = chess::applyMove(pos, move);
-        const int score = -evaluate(next, depth, -kInfinity, kInfinity, cancelled)
-            + (compare ? 0 : QRandomGenerator::global()->bounded(noise[index]));
+        // Score the recorded move exactly. Other review candidates only
+        // need an exact score if they improve on the best one so far.
+        const int beta = compare && compare != move ? -best : kInfinity;
+        int score = playedDraw && compare == move
+            ? 0
+            : -evaluate(next, depth, compare ? 3 : 0, -kInfinity, beta, cancelled);
+        if (!compare)
+            score += QRandomGenerator::global()->bounded(noise[index]);
         if (compare && *compare == move)
             compared = score;
         if (score > best) {
@@ -143,6 +172,44 @@ std::optional<chess::Move> askStockfish(
 }
 } // namespace
 
+void Accuracy::add(int loss)
+{
+    ++moves_;
+    total_ += 100.0 * std::exp(-static_cast<double>(loss) / 300.0);
+}
+
+std::optional<int> Accuracy::percent() const
+{
+    if (moves_ == 0)
+        return std::nullopt;
+    return static_cast<int>(std::lround(total_ / moves_));
+}
+
+QFuture<AnalysisMove> analyseGame(chess::Game game)
+{
+    // One worker and one snapshot for the whole line. Publish moves as they
+    // finish so a long game is navigable while analysis is still running.
+    return QtConcurrent::run([game = std::move(game)](QPromise<AnalysisMove>& promise) mutable {
+        const auto cancelled = [&promise] { return promise.isCanceled(); };
+        for (std::size_t i = 0; i < game.history().size() && !promise.isCanceled(); ++i) {
+            game.goToPly(i);
+            const auto& played = game.history()[i];
+            const auto& before = game.position();
+            const auto side = before.sideToMove;
+            game.goToPly(i + 1);
+            const bool draw = game.outcome() == chess::Outcome::Draw;
+            const auto choice = localMove(before, Level::Advanced, cancelled, played.move, draw);
+            if (cancelled())
+                break;
+            const auto best = choice.loss == 0 ? played.move : choice.move;
+            const int score = choice.score - choice.loss;
+            promise.addResult(AnalysisMove{side, before.fullmoveNumber, QString::fromStdString(played.san),
+                QString::fromStdString(chess::san::toSan(before, best)), best,
+                side == chess::Color::White ? score : -score, choice.loss});
+        }
+    });
+}
+
 QString Engine::installedStockfish()
 {
     auto binary = QStandardPaths::findExecutable(QStringLiteral("stockfish"));
@@ -195,7 +262,8 @@ void Engine::search(const chess::Game& game, const MatchOptions& options, std::o
                 return {*reply, false};
             }
         }
-        auto suggestion = localMove(game.position(), options.level, *request, compare);
+        auto suggestion
+            = localMove(game.position(), options.level, [&request] { return request->load(); }, compare);
         suggestion.usedFallback = !compare && !options.stockfish.isEmpty();
         return suggestion;
     }));

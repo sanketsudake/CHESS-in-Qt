@@ -20,6 +20,8 @@ qt_add_library(cines_app STATIC
   MatchClock.hpp
   GameArchive.cpp
   GameArchive.hpp
+  GameAnalysis.cpp
+  GameAnalysis.hpp
   ReviewPanel.cpp
   ReviewPanel.hpp
   Study.cpp
