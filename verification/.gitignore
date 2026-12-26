@@ -1,0 +1,5 @@
+/traces/
+/spec/output/
+/spec/states/
+/spec/*_TTrace_*
+/repro/__pycache__/
