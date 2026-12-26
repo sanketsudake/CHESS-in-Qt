@@ -35,6 +35,11 @@
   </screenshots>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="1.9.0" date="2026-12-26">
+      <description>
+        <p>Play with the keyboard, set custom clocks, resign or offer a draw in a two-player game.</p>
+      </description>
+    </release>
     <release version="1.8.0" date="2026-12-26">
       <description>
         <p>Edit annotated PGN games, replay variations, search 3,865 opening lines and set up positions.</p>

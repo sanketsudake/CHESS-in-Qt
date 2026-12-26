@@ -258,9 +258,11 @@ Outcome outcomeFor(TerminalReason reason, Color sideToMove)
     switch (reason) {
     case TerminalReason::None:
         return Outcome::Ongoing;
+    case TerminalReason::Resignation:
     case TerminalReason::TimeForfeit:
     case TerminalReason::Checkmate:
         return sideToMove == Color::White ? Outcome::BlackWins : Outcome::WhiteWins;
+    case TerminalReason::DrawAgreement:
     case TerminalReason::TimeoutDraw:
     case TerminalReason::Stalemate:
     case TerminalReason::FiftyMoveRule:

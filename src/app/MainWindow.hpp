@@ -72,6 +72,8 @@ private:
     CapturedTray* whiteTray_ = nullptr;
     CapturedTray* blackTray_ = nullptr;
 
+    QAction* resignAction_ = nullptr;
+    QAction* drawAction_ = nullptr;
     QAction* studyAction_ = nullptr;
     QAction* openingsAction_ = nullptr;
     QAction* editorAction_ = nullptr;

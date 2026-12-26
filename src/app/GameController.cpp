@@ -56,6 +56,7 @@ void GameController::startMatch(const MatchOptions& options)
     gameId_ = QUuid::createUuid();
     headers_ = {};
     study_ = false;
+    finish_ = chess::TerminalReason::None;
     options_ = options;
     const qint64 initial = static_cast<qint64>(options_.seconds) * 1000;
     clock_.reset({initial, initial}, options_.increment);
@@ -91,6 +92,7 @@ bool GameController::setPositionFromFen(const QString& text)
     clock_.reset({}, 0);
     headers_ = {};
     study_ = false;
+    finish_ = chess::TerminalReason::None;
     options_ = {};
     game_.reset(position);
     pendingPromotion_.reset();
@@ -238,6 +240,7 @@ SavedGame GameController::snapshot() const
     saved.game = game_;
     saved.study = study_;
     saved.headers = headers_;
+    saved.finish = finish_;
     saved.remaining = clock_.snapshot();
     if (isGameOver()) {
         saved.result = statusText();
@@ -252,6 +255,7 @@ SavedGame GameController::snapshot() const
 void GameController::restore(const SavedGame& saved)
 {
     study_ = saved.study;
+    finish_ = saved.finish;
     headers_ = saved.headers;
     game_ = saved.game;
     gameId_ = saved.id;
@@ -269,10 +273,32 @@ bool GameController::timeExpired()
     return true;
 }
 
+bool GameController::resign()
+{
+    return canResign() && finishGame(chess::TerminalReason::Resignation);
+}
+
+bool GameController::agreeDraw()
+{
+    return canOfferDraw() && finishGame(chess::TerminalReason::DrawAgreement);
+}
+
+bool GameController::finishGame(chess::TerminalReason reason)
+{
+    // Freeze the time exactly once. A flag can fall in the confirmation dialog.
+    clock_.stop();
+    if (timeExpired())
+        return false;
+    finish_ = reason;
+    refreshAfterPositionChange();
+    return true;
+}
+
 void GameController::beginReview()
 {
     if (isGameOver() && !study_) {
         study_ = true;
+        finish_ = chess::TerminalReason::None;
         // Navigation preserves the original line and its adjudication. Only
         // announceMove removes the result when the player edits that line.
         headers_.insert(QStringLiteral("Result"), QString::fromStdString(chess::pgn::resultToken(outcome())));
@@ -344,6 +370,8 @@ void GameController::refreshAfterPositionChange(bool notify)
 {
     engine_.cancel();
     terminalReason_ = game_.terminalReason();
+    if (terminalReason_ == chess::TerminalReason::None)
+        terminalReason_ = finish_;
     if (liveTimed() && clock_.left(sideToMove()) == 0) {
         terminalReason_ = chess::timeoutReason(position());
         pendingPromotion_.reset();
@@ -390,6 +418,11 @@ QString GameController::timeoutText(chess::Outcome outcome)
 QString GameController::statusText() const
 {
     switch (terminalReason_) {
+    case chess::TerminalReason::Resignation:
+        return tr("%1 resigned — %2 wins")
+            .arg(describeColor(sideToMove()), describeColor(chess::opposite(sideToMove())));
+    case chess::TerminalReason::DrawAgreement:
+        return tr("Draw by agreement");
     case chess::TerminalReason::TimeoutDraw:
     case chess::TerminalReason::TimeForfeit:
         return timeoutText(outcome());
@@ -437,7 +470,7 @@ QString GameController::fen() const
 QString GameController::pgn() const
 {
     chess::pgn::Tags tags;
-    if (terminalReason_ == chess::TerminalReason::TimeForfeit
+    if (finish_ != chess::TerminalReason::None || terminalReason_ == chess::TerminalReason::TimeForfeit
         || terminalReason_ == chess::TerminalReason::TimeoutDraw)
         tags.adjudication = outcome();
     if (options_.computer) {

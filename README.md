@@ -19,13 +19,32 @@ If the selection has been reset, CINES tells you when it uses the system install
 If the engine fails, the built-in opponent finishes the game.
 
 Undo takes back your last turn and the computer reply together.
+Choose **Game → Resign** on your turn to concede the game.
+In a two-player game, choose **Game → Offer draw** and let the other player accept or decline.
+The clock runs while the prompt is open.
+If time runs out first, the clock decides the result.
 At the end, choose **Rematch**, **Review game** or **New game**.
+
+### Play with the keyboard
+
+Press **F6** on the board or in a puzzle.
+The cursor starts at e2 for White or e7 for Black, or on the selected piece.
+Use the arrow keys to move the cursor.
+They follow the view when you flip the board.
+Press **Space** or **Enter** to select a piece, then press it again at the destination.
+Press **T** to read the clocks and the side to move.
+Press **Escape** to cancel selection and return the arrow keys to replay.
+
+A black and white outline shows the current square.
+CINES sends the square, piece, legal destinations and last move to the screen reader through Qt.
 
 ## Clocks and recent games
 
 Choose untimed play or a 1+0, 3+2, 5+0 or 10+5 clock.
 The first number is minutes per player.
 The second is seconds added after each move.
+Choose **Custom** to set a starting time from one second to 24 hours per side.
+You can also set an increment from 0 to 3,600 seconds.
 The clock starts when the game opens.
 Timed games allow review once the game ends.
 Enable **View → Move sound** for a system sound after moves.
@@ -126,7 +145,7 @@ On the main board you can also press Escape.
 
 **Statistics** counts completed local games and your results against the computer in the last 50 saves.
 Studies, unfinished games and pasted positions with no moves do not count.
-A timed match counts even if the clock expires before the first move.
+A match also counts if a player resigns, both players agree to a draw or a clock expires before the first move.
 
 ## What it does
 

@@ -14,6 +14,7 @@
 #include <QMessageBox>
 #include <QPushButton>
 #include <QSettings>
+#include <QShortcut>
 #include <QSignalBlocker>
 #include <QVBoxLayout>
 
@@ -123,7 +124,8 @@ Record statistics(const QList<QJsonObject>& games)
         // A pasted terminal position has no played moves. A timed game
         // can legitimately end before White moves.
         const bool timed = entry.value(QStringLiteral("seconds")).toInt() > 0;
-        if (!timed && entry.value(QStringLiteral("moves")).toArray().isEmpty())
+        if (!timed && entry.value(QStringLiteral("finish")).toString().isEmpty()
+            && entry.value(QStringLiteral("moves")).toArray().isEmpty())
             continue;
         const auto outcome = GameArchive::recordedOutcome(entry);
         if (outcome == chess::Outcome::Ongoing)
@@ -163,6 +165,8 @@ public:
         scene_.setAnimationEnabled(false);
         auto* layout = new QVBoxLayout(this);
         view_ = new BoardView(game_, scene_, this);
+        new QShortcut(QKeySequence(Qt::Key_F6), this, view_, &BoardView::focusBoard);
+        view_->setToolTip(tr("Press F6 for keyboard play."));
         auto* top = new QHBoxLayout;
         auto* today = new QPushButton(tr("Today"), this);
         collection_.setObjectName(QStringLiteral("collection"));

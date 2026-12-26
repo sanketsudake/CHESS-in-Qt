@@ -83,8 +83,16 @@ public:
     [[nodiscard]] const MatchOptions& options() const { return options_; }
     [[nodiscard]] bool computerTurn() const { return !isGameOver() && options_.computer == sideToMove(); }
 
+    [[nodiscard]] bool canResign() const
+    {
+        return !study_ && !isGameOver() && !computerTurn() && !game_.canRedo() && !pendingPromotion_;
+    }
+    [[nodiscard]] bool canOfferDraw() const { return canResign() && !options_.computer; }
+
 public slots:
     void newGame();
+    bool resign();
+    bool agreeDraw();
     void startMatch(const MatchOptions& options);
 
     // Sets up a position directly, for "paste FEN". Does nothing and returns
@@ -156,6 +164,8 @@ private:
 
     bool playBoardMove(const chess::Move& move);
     void announceMove();
+    bool finishGame(chess::TerminalReason reason);
+    chess::TerminalReason finish_ = chess::TerminalReason::None;
     Engine engine_;
     MatchOptions options_;
     chess::Game game_;

@@ -20,6 +20,8 @@ enum class TerminalReason : std::uint8_t {
     TimeForfeit,
     TimeoutDraw,
     InsufficientMaterial,
+    Resignation,
+    DrawAgreement,
 };
 
 enum class Outcome : std::uint8_t { Ongoing, WhiteWins, BlackWins, Draw };

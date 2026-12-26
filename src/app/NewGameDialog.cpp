@@ -9,6 +9,7 @@
 #include <QPushButton>
 #include <QRandomGenerator>
 #include <QSettings>
+#include <QSpinBox>
 
 #include <array>
 
@@ -88,23 +89,57 @@ std::optional<MatchOptions> chooseMatch(QWidget* parent, const MatchOptions& cur
     clock->addItems(
         {QObject::tr("Untimed"), QObject::tr("Bullet · 1 min"), QObject::tr("Blitz · 3 min + 2 s"),
             QObject::tr("Blitz · 5 min"), QObject::tr("Rapid · 10 min + 5 s")});
+    const int custom = clock->count();
+    clock->setObjectName(QStringLiteral("timeControl"));
+    clock->addItem(QObject::tr("Custom"));
+    clock->setCurrentIndex(custom);
     for (std::size_t i = 0; i < minutes.size(); ++i) {
-        if (minutes[i] * 60 == current.seconds)
+        if (minutes[i] * 60 == current.seconds && increments[i] == current.increment)
             clock->setCurrentIndex(static_cast<int>(i));
     }
     form->addRow(QObject::tr("Time control"), clock);
+    auto* base = new QSpinBox;
+    base->setObjectName(QStringLiteral("clockMinutes"));
+    base->setRange(0, 1440);
+    base->setValue(current.seconds > 0 ? current.seconds / 60 : 15);
+    auto* seconds = new QSpinBox;
+    seconds->setObjectName(QStringLiteral("clockSeconds"));
+    auto* increment = new QSpinBox;
+    increment->setObjectName(QStringLiteral("clockIncrement"));
+    increment->setRange(0, 3600);
+    increment->setValue(current.increment);
+    form->addRow(QObject::tr("Minutes per side"), base);
+    form->addRow(QObject::tr("Extra seconds at start"), seconds);
+    form->addRow(QObject::tr("Seconds per move"), increment);
+    auto limits = [seconds](int value) { seconds->setRange(value == 0 ? 1 : 0, value == 1440 ? 0 : 59); };
+    limits(base->value());
+    seconds->setValue(current.seconds % 60);
+    QObject::connect(base, &QSpinBox::valueChanged, &dialog, limits);
+    auto toggleCustom = [=](int index) {
+        form->setRowVisible(base, index == custom);
+        form->setRowVisible(seconds, index == custom);
+        form->setRowVisible(increment, index == custom);
+        form->parentWidget()->adjustSize();
+    };
+    QObject::connect(clock, &QComboBox::currentIndexChanged, &dialog, toggleCustom);
     auto* buttons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel);
     buttons->button(QDialogButtonBox::Ok)->setText(QObject::tr("Start game"));
     form->addRow(buttons);
     QObject::connect(buttons, &QDialogButtonBox::accepted, &dialog, &QDialog::accept);
     QObject::connect(buttons, &QDialogButtonBox::rejected, &dialog, &QDialog::reject);
+    toggleCustom(clock->currentIndex());
     toggle(mode->currentIndex());
     if (dialog.exec() != QDialog::Accepted)
         return std::nullopt;
     MatchOptions options;
     const auto preset = static_cast<std::size_t>(clock->currentIndex());
-    options.seconds = 60 * minutes[preset];
-    options.increment = increments[preset];
+    if (preset == minutes.size()) {
+        options.seconds = base->value() * 60 + seconds->value();
+        options.increment = increment->value();
+    } else {
+        options.seconds = 60 * minutes[preset];
+        options.increment = increments[preset];
+    }
     if (mode->currentIndex() == 1) {
         const int choice
             = color->currentIndex() == 2 ? QRandomGenerator::global()->bounded(2) : color->currentIndex();

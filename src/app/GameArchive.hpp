@@ -15,6 +15,7 @@ struct SavedGame {
     Times remaining{};
     QString result;
     bool study = false;
+    chess::TerminalReason finish = chess::TerminalReason::None;
     QJsonObject headers;
 
     [[nodiscard]] chess::Outcome outcome() const;

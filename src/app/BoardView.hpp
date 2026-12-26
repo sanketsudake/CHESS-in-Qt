@@ -26,6 +26,7 @@ public:
 
     [[nodiscard]] qsizetype markCount() const { return marks_.size(); }
     void clearMarks();
+    void focusBoard();
     [[nodiscard]] QSize sizeHint() const override;
 
 protected:
@@ -33,6 +34,9 @@ protected:
     // whole reason the scene works in its own coordinate space.
     void resizeEvent(QResizeEvent* event) override;
 
+    bool event(QEvent* event) override;
+    void keyPressEvent(QKeyEvent* event) override;
+    void focusOutEvent(QFocusEvent* event) override;
     void drawForeground(QPainter* painter, const QRectF& rect) override;
     void mousePressEvent(QMouseEvent* event) override;
     void mouseMoveEvent(QMouseEvent* event) override;
@@ -48,6 +52,10 @@ public slots:
 private:
     [[nodiscard]] chess::Square squareUnder(const QPoint& viewPosition) const;
     void fitBoard();
+    void announceCursor();
+    void announce(const QString& description);
+    void leaveKeyboard();
+    chess::Square cursor_ = chess::Square::None;
 
     // Whether a piece is currently being dragged. Asked of the scene rather
     // than mirrored in a member: the scene owns the lifted item, and a copy of
