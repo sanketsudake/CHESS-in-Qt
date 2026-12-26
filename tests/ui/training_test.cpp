@@ -117,8 +117,9 @@ TEST(Training, ReplaysAllPositionsAndEveryThemeAtAllLevels)
             ASSERT_TRUE(replay.playSan(san.toStdString()));
             EXPECT_EQ(replay.lastMove()->san, san.toStdString());
         }
-        if (exercise.theme.startsWith(QStringLiteral("Mate")))
+        if (exercise.theme.startsWith(QStringLiteral("Mate"))) {
             EXPECT_EQ(replay.terminalReason(), chess::TerminalReason::Checkmate);
+        }
         if (solved.size() < 10 && exercise.level() == 0)
             solved << fen;
     }
